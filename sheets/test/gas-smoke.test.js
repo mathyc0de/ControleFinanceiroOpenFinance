@@ -72,9 +72,40 @@ test('planilha nova se monta sozinha no onOpen', () => {
   assert.ok(['_contas', '_faturas', '_sync'].every((n) => sheet(env, n).hidden));
   assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'dez/2026');
   assert.match(String(sheet(env, 'Previsão').getRange('A10').getValue()), /Configurar credenciais/);
+  // links do guia são texto com link (fórmula dependeria da localidade)
+  const start = sheet(env, 'Como começar');
+  assert.ok([...start.data.values()].every((v) => !String(v).startsWith('=')));
+  assert.ok([...start.links.values()].includes('https://dashboard.pluggy.ai'));
+  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
   // abrir de novo não recria nada
   env.ctx.onOpen();
   assert.equal(env.ss.getSheets().length, 8);
+});
+
+test('sobra = salário − previsão e reage ao salário', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
+  userEdit(env, 'Previsão', 'B5', 5000);
+  const total = env.ss.getRangeByName('PREV_TOTAL').getValue();
+  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), Math.round((5000 - total) * 100) / 100);
+});
+
+test('planilha montada pela versão antiga é consertada ao abrir', () => {
+  const env = setup();
+  // simula o layout antigo: fórmulas com vírgula (#ERROR! em pt_BR) e sem o nome PREV_SOBRA
+  delete env.ss.named.PREV_SOBRA;
+  sheet(env, 'Previsão').set(4, 5, '=IF(N(B5)>0, N(B5)-N(E5), "informe o salário")');
+  sheet(env, 'Como começar').set(5, 1, '=HYPERLINK("https://meu.pluggy.ai","Abra meu.pluggy.ai")');
+  env.ctx.onOpen();
+  assert.equal(sheet(env, 'Como começar').get(5, 1), 'Abra meu.pluggy.ai');
+  assert.equal(sheet(env, 'Como começar').links.get('5:1'), 'https://meu.pluggy.ai');
+  env.ctx.salvarConfiguracao(form());
+  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
+  // onEdit direto (sem passar pelo onOpen) também funciona numa planilha antiga
+  delete env.ss.named.PREV_SOBRA;
+  userEdit(env, 'Previsão', 'B5', 3000);
+  assert.equal(typeof env.ss.getRangeByName('PREV_SOBRA').getValue(), 'number');
 });
 
 test('credencial errada não salva nada', () => {

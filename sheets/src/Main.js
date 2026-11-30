@@ -16,6 +16,7 @@ function onOpen() {
     .addItem('Configurar credenciais da Pluggy…', 'abrirConfiguracao')
     .addItem('Sincronizar agora', 'sincronizarAgora')
     .addItem('Recalcular previsão e resumo', 'recalcular')
+    .addItem('Preparar / atualizar planilha', 'prepararPlanilha')
     .addSeparator()
     .addItem('Ativar atualização automática (2x por dia)', 'ativarAtualizacaoAutomatica')
     .addItem('Desativar atualização automática', 'desativarAtualizacaoAutomatica')
@@ -44,7 +45,7 @@ function onEdit(e) {
     var name = sh.getName();
     var r = e.range;
     if (name === SHEET.FORECAST) {
-      if ([NAMED.MONTH, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
+      if ([NAMED.MONTH, NAMED.SALARY, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
         renderForecast_(ss, loadData_(ss), todayLocal());
       }
     } else if (name === SHEET.SUMMARY) {
@@ -75,6 +76,15 @@ function touches_(a, b) {
 }
 
 // ------------------------------------------------------------------ menu
+
+/** Monta as abas que faltarem e conserta layouts antigos (com autorização completa). */
+function prepararPlanilha() {
+  var ss = SpreadsheetApp.getActive();
+  var created = ensureSheets(ss);
+  renderAll(ss);
+  ss.toast(created.length ? 'Planilha preparada: ' + created.join(', ') + '.' : 'Planilha atualizada.',
+    MENU_TITLE, 8);
+}
 
 function recalcular() {
   var ss = SpreadsheetApp.getActive();

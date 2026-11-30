@@ -10,6 +10,7 @@ var NAMED = {
   CARD_ESTIMATE: 'PREV_ESTIMAR_CARTAO',
   BANK_OTHER: 'PREV_OUTROS_CONTA',
   TOTAL: 'PREV_TOTAL',
+  REMAINING: 'PREV_SOBRA',
   SUMMARY_MONTH: 'RES_MES',
 };
 
@@ -40,7 +41,10 @@ function ensureSheets(ss) {
     [SHEET.BILLS, setupHiddenSheet_],
     [SHEET.LOG, setupHiddenSheet_],
   ];
-  if (builders.every(function (b) { return ss.getSheetByName(b[0]); })) return created;
+  if (builders.every(function (b) { return ss.getSheetByName(b[0]); })) {
+    repairLayout_(ss);
+    return created;
+  }
 
   ss.setSpreadsheetLocale('pt_BR');
   ss.setSpreadsheetTimeZone('America/Sao_Paulo');
@@ -58,6 +62,42 @@ function ensureSheets(ss) {
     if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
   return created;
+}
+
+function linkText_(text, url) {
+  return SpreadsheetApp.newRichTextValue().setText(text).setLinkUrl(url).build();
+}
+
+/** Verde se sobra, vermelho se falta (comparação numérica: não depende da localidade). */
+function remainingRules_(sh) {
+  var cell = sh.getRange('E4');
+  return [
+    SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0)
+      .setBackground('#fde8e8').setRanges([cell]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(0)
+      .setBackground('#e6f4ea').setRanges([cell]).build(),
+  ];
+}
+
+/**
+ * Conserta planilhas montadas por versões anteriores (idempotente e barato):
+ * troca fórmulas que dependiam da localidade por valores/links e recria as regras.
+ */
+function repairLayout_(ss) {
+  var fc = ss.getSheetByName(SHEET.FORECAST);
+  if (fc && fc.getRange('E4').getFormula()) {
+    fc.getRange('E4').clearContent();
+    fc.setConditionalFormatRules(remainingRules_(fc));
+  }
+  if (fc && !ss.getRangeByName(NAMED.REMAINING)) ss.setNamedRange(NAMED.REMAINING, fc.getRange('E4'));
+  var start = ss.getSheetByName(SHEET.START);
+  if (start) {
+    var formulas = start.getRange(1, 1, 40, 1).getFormulas();
+    formulas.forEach(function (row, i) {
+      var m = /HYPERLINK\("([^"]+)"\s*[,;]\s*"([^"]*)"\)/.exec(row[0] || '');
+      if (m) start.getRange(i + 1, 1).setRichTextValue(linkText_(m[2], m[1]));
+    });
+  }
 }
 
 function title_(sh, a1, text) {
@@ -80,10 +120,10 @@ function setupStartSheet_(ss, sh) {
       'importados automaticamente das suas contas e cartões via Open Finance (Pluggy).', 'muted'],
     ['', ''],
     ['1. Conecte seus bancos no Meu Pluggy (gratuito para uso pessoal)', 'h'],
-    ['=HYPERLINK("https://meu.pluggy.ai","Abra meu.pluggy.ai, crie sua conta e conecte suas contas e cartões ' +
-      '(consentimento do Open Finance).")', ''],
+    ['Abra meu.pluggy.ai, crie sua conta e conecte suas contas e cartões (consentimento do Open Finance).',
+      'link', 'https://meu.pluggy.ai'],
     ['2. Crie suas credenciais de desenvolvedor na Pluggy', 'h'],
-    ['=HYPERLINK("https://dashboard.pluggy.ai","No Dashboard da Pluggy (dashboard.pluggy.ai), crie uma conta.")', ''],
+    ['No Dashboard da Pluggy (dashboard.pluggy.ai), crie uma conta.', 'link', 'https://dashboard.pluggy.ai'],
     ['Em Customization/Personalização → Conectores, adicione o conector "MeuPluggy" ANTES de criar a aplicação.', ''],
     ['Crie uma aplicação (Development) e copie o Client ID e o Client Secret.', ''],
     ['3. Gere os Item IDs (um por banco)', 'h'],
@@ -115,7 +155,9 @@ function setupStartSheet_(ss, sh) {
   ];
   lines.forEach(function (l, i) {
     var cell = sh.getRange(i + 1, 1);
-    cell.setValue(l[0]).setWrap(true).setVerticalAlignment('middle');
+    if (l[1] === 'link') cell.setRichTextValue(linkText_(l[0], l[2]));
+    else cell.setValue(l[0]);
+    cell.setWrap(true).setVerticalAlignment('middle');
     if (l[1] === 'title') cell.setFontSize(20).setFontWeight('bold');
     else if (l[1] === 'h') cell.setFontSize(13).setFontWeight('bold');
     else if (l[1] === 'muted') cell.setFontColor(COLOR.MUTED);
@@ -142,17 +184,13 @@ function setupForecastSheet_(ss, sh) {
 
   sh.getRange('D4:D5').setValues([['Sobra prevista'], ['Gastos previstos']])
     .setHorizontalAlignment('right').setFontWeight('bold');
-  var sobra = sh.getRange('E4');
-  sobra.setFormula('=IF(N(B5)>0, N(B5)-N(E5), "informe o salário")')
-    .setNumberFormat(CURRENCY_FMT).setFontSize(16).setFontWeight('bold');
+  // Sobra é escrita pelo script (renderForecast_): fórmulas dependem da localidade
+  // da planilha (vírgula × ponto e vírgula) e quebrariam em cópias pt_BR/en_US.
+  sh.getRange('E4').setNumberFormat(CURRENCY_FMT).setFontSize(16).setFontWeight('bold');
   sh.getRange('E5').setNumberFormat(CURRENCY_FMT).setFontSize(12).setFontWeight('bold');
+  ss.setNamedRange(NAMED.REMAINING, sh.getRange('E4'));
   ss.setNamedRange(NAMED.TOTAL, sh.getRange('E5'));
-  sh.setConditionalFormatRules(sh.getConditionalFormatRules().concat([
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($E$4), $E$4<0)')
-      .setBackground('#fde8e8').setRanges([sobra]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($E$4), $E$4>=0)')
-      .setBackground('#e6f4ea').setRanges([sobra]).build(),
-  ]));
+  sh.setConditionalFormatRules(remainingRules_(sh));
 
   header_(sh.getRange(FC.LINES_ROW - 1, 1, 1, 4).setValues([['Item', 'Valor', 'Tipo', 'Como foi calculado']]));
   sh.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);

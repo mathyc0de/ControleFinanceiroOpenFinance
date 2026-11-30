@@ -63,13 +63,17 @@ function renderForecast_(ss, data, today) {
 
   sh.getRange(FC.LINES_ROW, 1, FC.LINES_MAX, 4).clearContent().setFontWeight('normal');
   sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, 5).clearContent();
+  var salary = Number(ss.getRangeByName(NAMED.SALARY).getValue()) || 0;
+  if (!ss.getRangeByName(NAMED.REMAINING)) repairLayout_(ss);  // planilha de versão antiga
+  var remainingCell = ss.getRangeByName(NAMED.REMAINING);
   if (!data.txs.length) {
     ss.getRangeByName(NAMED.TOTAL).setValue(0);
+    remainingCell.setValue(salary > 0 ? salary : 'informe o salário');
     sh.getRange(FC.LINES_ROW, 1).setValue('Sem transações ainda: menu 💸 Finanças → Configurar credenciais da Pluggy.');
     return null;
   }
 
-  var fc = forecastMonth(data.txs, data.bills, target, today, ss.getRangeByName(NAMED.SALARY).getValue(), {
+  var fc = forecastMonth(data.txs, data.bills, target, today, salary, {
     includeCardEstimate: ss.getRangeByName(NAMED.CARD_ESTIMATE).getValue() !== false,
     includeBankOther: ss.getRangeByName(NAMED.BANK_OTHER).getValue() !== false,
     excludedRecurring: readIgnoredRecurring_(ss),
@@ -81,6 +85,7 @@ function renderForecast_(ss, data, today) {
   sh.getRange(FC.LINES_ROW, 1, rows.length, 4).setValues(rows);
   sh.getRange(FC.LINES_ROW + rows.length - 1, 1, 1, 2).setFontWeight('bold');
   ss.getRangeByName(NAMED.TOTAL).setValue(fc.total);
+  remainingCell.setValue(salary > 0 ? fc.remaining : 'informe o salário');
 
   sh.getRange(FC.INST_TITLE_ROW, 1).setValue('Parcelas na fatura de ' + monthLabel(target) +
     ' (' + fc.installments.length + ')');

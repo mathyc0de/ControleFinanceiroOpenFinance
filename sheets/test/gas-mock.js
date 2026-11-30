@@ -6,6 +6,16 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const SRC = path.join(__dirname, '..', 'src');
+let LOCALE = 'en_US';
+
+/** Em pt_BR o separador de argumentos é ';': uma fórmula com ',' vira #ERROR! no Google. */
+function checkFormula(v) {
+  if (typeof v !== 'string' || !v.startsWith('=')) return;
+  const outsideQuotes = v.replace(/"[^"]*"/g, '');
+  if (LOCALE === 'pt_BR' && outsideQuotes.includes(',')) {
+    throw new Error('Fórmula com vírgula numa planilha pt_BR vira #ERROR!: ' + v);
+  }
+}
 
 function colToNum(col) {
   return col.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
@@ -55,6 +65,7 @@ class Range {
     return out;
   }
   setValues(values) {
+    values.forEach((row) => row.forEach(checkFormula));
     if (values.length !== this.numRows || values.some((row) => row.length !== this.numCols)) {
       throw new Error(`setValues: dimensões ${values.length}x${values[0] && values[0].length} ≠ ` +
         `${this.numRows}x${this.numCols}`);
@@ -64,8 +75,15 @@ class Range {
   }
   getValue() { return this.sheet.get(this.row, this.col); }
   getDisplayValue() { const v = this.getValue(); return v instanceof Date ? v.toISOString() : String(v); }
-  setValue(v) { this.cells((R, C) => this.sheet.set(R, C, v)); return this; }
+  setValue(v) { checkFormula(v); this.cells((R, C) => this.sheet.set(R, C, v)); return this; }
   setFormula(f) { return this.setValue(f); }
+  getFormula() { const v = this.getValue(); return typeof v === 'string' && v.startsWith('=') ? v : ''; }
+  getFormulas() { return this.getValues().map((r) => r.map((v) => (typeof v === 'string' && v.startsWith('=') ? v : ''))); }
+  setRichTextValue(rt) {
+    if (!rt || rt.kind !== 'richText') throw new Error('setRichTextValue espera um RichTextValue');
+    this.cells((R, C) => { this.sheet.set(R, C, rt.text); this.sheet.links.set(R + ':' + C, rt.url); });
+    return this;
+  }
   clearContent() { this.cells((R, C) => this.sheet.set(R, C, '')); return this; }
   insertCheckboxes() { this.cells((R, C) => { this.sheet.checkboxes.add(R + ':' + C); this.sheet.set(R, C, false); }); return this; }
   removeCheckboxes() { this.cells((R, C) => this.sheet.checkboxes.delete(R + ':' + C)); return this; }
@@ -88,7 +106,7 @@ class Range {
 class Sheet {
   constructor(ss, name, id) {
     Object.assign(this, { ss, name, id, data: new Map(), maxRows: 1000, maxCols: 26, hidden: false,
-      filter: null, charts: [], checkboxes: new Set(), validations: [], cfRules: [], frozen: 0 });
+      filter: null, charts: [], checkboxes: new Set(), validations: [], cfRules: [], frozen: 0, links: new Map() });
   }
   get(r, c) { const v = this.data.get(r + ':' + c); return v === undefined ? '' : v; }
   set(r, c, v) { if (v === '' || v === null || v === undefined) this.data.delete(r + ':' + c); else this.data.set(r + ':' + c, v); }
@@ -156,7 +174,7 @@ class Spreadsheet {
   deleteSheet(sh) { this.sheets = this.sheets.filter((s) => s !== sh); }
   setNamedRange(n, r) { this.named[n] = r; }
   getRangeByName(n) { return this.named[n] || null; }
-  setSpreadsheetLocale() {}
+  setSpreadsheetLocale(l) { LOCALE = l; this.locale = l; }
   setSpreadsheetTimeZone(tz) { this.tz = tz; }
   getSpreadsheetTimeZone() { return this.tz || 'America/Sao_Paulo'; }
   toast(msg) { this.toasts.push(msg); }
@@ -201,6 +219,7 @@ function fakePluggy(dataset, opts = {}) {
 }
 
 function loadProject({ dataset, now, pageSize }) {
+  LOCALE = 'en_US';
   const ss = new Spreadsheet();
   const userProps = new Map();
   const triggers = [];
@@ -223,8 +242,19 @@ function loadProject({ dataset, now, pageSize }) {
     SpreadsheetApp: {
       getActive: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush: () => {},
       newDataValidation: () => builder('validation', ['requireValueInList', 'setAllowInvalid', 'setHelpText']),
-      newConditionalFormatRule: () => builder('cf', ['whenFormulaSatisfied', 'setBackground', 'setFontColor',
-        'setItalic', 'setRanges']),
+      newConditionalFormatRule: () => {
+        const b = builder('cf', ['whenFormulaSatisfied', 'whenNumberLessThan', 'whenNumberGreaterThanOrEqualTo',
+          'setBackground', 'setFontColor', 'setItalic', 'setRanges']);
+        const orig = b.whenFormulaSatisfied;
+        b.whenFormulaSatisfied = (f) => { checkFormula(f); return orig(f); };
+        return b;
+      },
+      newRichTextValue: () => {
+        const rt = { kind: 'richText', text: '', url: null };
+        const b = { setText: (t) => { rt.text = t; return b; }, setLinkUrl: (u) => { rt.url = u; return b; },
+          build: () => rt };
+        return b;
+      },
     },
     Charts: { ChartType: { BAR: 'BAR', LINE: 'LINE' } },
     UrlFetchApp: { fetch: (u, p) => pluggy.fetch(u, p) },
