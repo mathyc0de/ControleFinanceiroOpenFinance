@@ -21,13 +21,13 @@ var DATE_FMT = 'dd/mm/yyyy';
 var TX_HEADERS = ['Data', 'Descrição', 'Valor', 'Conta', 'Categoria', 'Minha categoria', 'Tipo',
   'Status', 'Fatura', 'Parcela', 'Favorecido',
   'id', 'accountId', 'accountType', 'amount', 'pluggyCategory', 'paymentType', 'dateIso',
-  'installmentNumber', 'totalInstallments'];
+  'installmentNumber', 'totalInstallments', 'purchaseDate'];
 var TX_VISIBLE = 11;
 var TX_NCOLS = TX_HEADERS.length;
 var TX_COL = { USER_CATEGORY: 6, KIND: 7 };
-var TX_TEXT_COLS = ['B', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R'];
+var TX_TEXT_COLS = ['B', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'U'];
 
-var KIND_LABEL = { expense: 'gasto', income: 'entrada', internal: 'interna' };
+var KIND_LABEL = { expense: 'gasto', income: 'entrada', internal: 'interna', thirdparty: 'de outra pessoa' };
 var STATUS_LABEL = { POSTED: 'Lançada', PENDING: 'Pendente' };
 
 var ACCOUNT_HEADERS = ['id', 'itemId', 'name', 'type', 'subtype', 'balance', 'creditLimit',
@@ -71,7 +71,7 @@ function txToRow_(t, accountsById) {
     t.installmentNumber ? t.installmentNumber + '/' + t.totalInstallments : '',
     t.counterparty,
     t.id, t.accountId, t.accountType, t.amount, t.pluggyCategory || '', t.paymentType || '',
-    t.dateIso, t.installmentNumber || '', t.totalInstallments || '',
+    t.dateIso, t.installmentNumber || '', t.totalInstallments || '', t.purchaseDate || '',
   ];
 }
 
@@ -93,6 +93,7 @@ function rowToTx_(row) {
     installmentNumber: row[18] === '' ? '' : Number(row[18]),
     totalInstallments: row[19] === '' ? '' : Number(row[19]),
     counterparty: String(row[10] || ''),
+    purchaseDate: String(row[20] || ''),
   };
 }
 
@@ -145,6 +146,34 @@ function refreshKindForRows_(sh, firstRow, numRows) {
     return [KIND_LABEL[t.kind] || t.kind];
   });
   sh.getRange(firstRow, TX_COL.KIND, numRows, 1).setValues(kinds);
+}
+
+/**
+ * Marca (on=true) ou desmarca como "De outra pessoa" TODAS as parcelas das compras
+ * indicadas. Desmarcar só limpa o que estava com essa categoria.
+ */
+function setThirdPartyPurchases_(ss, keys, on) {
+  var sh = sheet_(ss, SHEET.TX);
+  var last = sh.getLastRow();
+  if (last < 2 || !keys.length) return 0;
+  var want = {};
+  keys.forEach(function (k) { want[k] = true; });
+  var values = sh.getRange(2, 1, last - 1, TX_NCOLS).getValues();
+  var changed = 0;
+  var cats = values.map(function (row) {
+    var cur = String(row[TX_COL.USER_CATEGORY - 1] || '');
+    if (!row[11]) return [cur];
+    var key = purchaseKey(rowToTx_(row));
+    if (!key || !want[key]) return [cur];
+    var next = on ? THIRD_PARTY_USER_CATEGORY : (cur === THIRD_PARTY_USER_CATEGORY ? '' : cur);
+    if (next !== cur) changed++;
+    return [next];
+  });
+  if (changed) {
+    sh.getRange(2, TX_COL.USER_CATEGORY, values.length, 1).setValues(cats);
+    refreshKindForRows_(sh, 2, values.length);
+  }
+  return changed;
 }
 
 // ------------------------------------------------------------------ tabelas ocultas

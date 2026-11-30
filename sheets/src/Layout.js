@@ -15,7 +15,8 @@ var NAMED = {
 };
 
 // Previsão
-var FC = { STATUS: 'A2', LINES_ROW: 10, LINES_MAX: 6, INST_TITLE_ROW: 18, INST_ROW: 20, INST_MAX: 120 };
+var FC = { STATUS: 'A2', LINES_ROW: 10, LINES_MAX: 6, INST_TITLE_ROW: 18, INST_ROW: 20, INST_MAX: 120,
+  INST_HEADERS: ['Data', 'Descrição', 'Valor', 'Parcela', 'Categoria', 'É de outra pessoa?', 'chave'] };
 // Resumo
 var SM = {
   STATUS: 'A2', KPI_ROW: 4, CAT_TITLE: 8, CAT_ROW: 10, CAT_MAX: 30,
@@ -68,15 +69,41 @@ function linkText_(text, url) {
   return SpreadsheetApp.newRichTextValue().setText(text).setLinkUrl(url).build();
 }
 
-/** Verde se sobra, vermelho se falta (comparação numérica: não depende da localidade). */
-function remainingRules_(sh) {
+/**
+ * Previsão: sobra verde/vermelha (comparação numérica) e parcelas de outras pessoas
+ * em cinza. Fórmulas sem separador de argumentos: funcionam em qualquer localidade.
+ */
+function forecastRules_(sh) {
   var cell = sh.getRange('E4');
   return [
     SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0)
       .setBackground('#fde8e8').setRanges([cell]).build(),
     SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(0)
       .setBackground('#e6f4ea').setRanges([cell]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$F' + FC.INST_ROW)
+      .setFontColor('#9aa0a6').setStrikethrough(true)
+      .setRanges([sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, 5)]).build(),
   ];
+}
+
+function txRules_(sh) {
+  var area = sh.getRange('A2:K');
+  return [
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G2="interna"')
+      .setFontColor('#9aa0a6').setRanges([area]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G2="de outra pessoa"')
+      .setFontColor('#9aa0a6').setRanges([area]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$H2="Pendente"')
+      .setItalic(true).setRanges([area]).build(),
+  ];
+}
+
+function setupInstallmentsHeader_(sh) {
+  header_(sh.getRange(FC.INST_ROW - 1, 1, 1, FC.INST_HEADERS.length).setValues([FC.INST_HEADERS]));
+  sh.getRange(FC.INST_ROW - 1, 6).setNote('Marque se a compra é de outra pessoa que te reembolsa: todas as ' +
+    'parcelas dela saem da previsão e dos gastos (ficam como "De outra pessoa" em Transações).');
+  sh.setColumnWidth(6, 150);
+  sh.hideColumns(7);
 }
 
 /**
@@ -85,11 +112,20 @@ function remainingRules_(sh) {
  */
 function repairLayout_(ss) {
   var fc = ss.getSheetByName(SHEET.FORECAST);
-  if (fc && fc.getRange('E4').getFormula()) {
-    fc.getRange('E4').clearContent();
-    fc.setConditionalFormatRules(remainingRules_(fc));
-  }
+  if (fc && fc.getRange('E4').getFormula()) fc.getRange('E4').clearContent();
   if (fc && !ss.getRangeByName(NAMED.REMAINING)) ss.setNamedRange(NAMED.REMAINING, fc.getRange('E4'));
+  if (fc) {
+    if (fc.getRange(FC.INST_ROW - 1, 7).getValue() !== 'chave') setupInstallmentsHeader_(fc);
+    fc.setConditionalFormatRules(forecastRules_(fc));
+  }
+  var tx = ss.getSheetByName(SHEET.TX);
+  if (tx) {
+    if (tx.getRange(1, TX_NCOLS).getValue() !== TX_HEADERS[TX_NCOLS - 1]) {
+      header_(tx.getRange(1, 1, 1, TX_NCOLS).setValues([TX_HEADERS]));
+      tx.hideColumns(TX_VISIBLE + 1, TX_NCOLS - TX_VISIBLE);
+    }
+    tx.setConditionalFormatRules(txRules_(tx));
+  }
   var start = ss.getSheetByName(SHEET.START);
   if (start) {
     var formulas = start.getRange(1, 1, 40, 1).getFormulas();
@@ -144,6 +180,8 @@ function setupStartSheet_(ss, sh) {
     ['• Em Transações, a coluna "Minha categoria" corrige a categoria e nunca é sobrescrita. Use ' +
       '"Transferência interna" para tirar algo dos gastos.', ''],
     ['• Em Recorrentes, marque "Ignorar" no que não é gasto fixo de verdade.', ''],
+    ['• Na Previsão, marque "É de outra pessoa?" numa parcela de compra que alguém te reembolsa: todas as ' +
+      'parcelas dela saem da previsão e dos gastos. Para compras à vista, use "De outra pessoa" em Minha categoria.', ''],
     ['• A planilha atualiza sozinha 2x por dia (menu → Ativar atualização automática). O Meu Pluggy ' +
       'atualiza os dados dos bancos 1x por dia.', ''],
     ['', ''],
@@ -190,14 +228,14 @@ function setupForecastSheet_(ss, sh) {
   sh.getRange('E5').setNumberFormat(CURRENCY_FMT).setFontSize(12).setFontWeight('bold');
   ss.setNamedRange(NAMED.REMAINING, sh.getRange('E4'));
   ss.setNamedRange(NAMED.TOTAL, sh.getRange('E5'));
-  sh.setConditionalFormatRules(remainingRules_(sh));
+  sh.setConditionalFormatRules(forecastRules_(sh));
 
   header_(sh.getRange(FC.LINES_ROW - 1, 1, 1, 4).setValues([['Item', 'Valor', 'Tipo', 'Como foi calculado']]));
   sh.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
   sh.getRange(FC.LINES_ROW, 4, FC.LINES_MAX, 1).setWrap(true);
 
   sh.getRange(FC.INST_TITLE_ROW, 1).setValue('Parcelas na fatura deste mês').setFontSize(13).setFontWeight('bold');
-  header_(sh.getRange(FC.INST_ROW - 1, 1, 1, 5).setValues([['Data', 'Descrição', 'Valor', 'Parcela', 'Categoria']]));
+  setupInstallmentsHeader_(sh);
   sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, 1).setNumberFormat(DATE_FMT);
   sh.getRange(FC.INST_ROW, 3, FC.INST_MAX, 1).setNumberFormat(CURRENCY_FMT);
   sh.getRange(FC.INST_ROW, 4, FC.INST_MAX, 1).setNumberFormat('@');
@@ -244,12 +282,7 @@ function setupTxSheet_(ss, sh) {
       '" tira a transação dos gastos.');
   sh.getRange(1, 3).setNote('Saída negativa, entrada positiva.');
   sh.getRange(1, 9).setNote('Mês de vencimento da fatura do cartão em que a transação entra.');
-  sh.setConditionalFormatRules([
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G2="interna"')
-      .setFontColor('#9aa0a6').setRanges([sh.getRange('A2:K')]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$H2="Pendente"')
-      .setItalic(true).setRanges([sh.getRange('A2:K')]).build(),
-  ]);
+  sh.setConditionalFormatRules(txRules_(sh));
 }
 
 function setupRecurringSheet_(ss, sh) {

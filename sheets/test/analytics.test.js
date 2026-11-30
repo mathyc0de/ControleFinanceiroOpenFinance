@@ -14,7 +14,7 @@ function tx(id, accountType, dateIso, amount, o = {}) {
     pluggyCategory: o.category === undefined ? 'Groceries' : o.category,
     userCategory: o.userCategory || '', paymentType: o.paymentType || '',
     billMonth: o.billMonth || '', installmentNumber: o.inst || '', totalInstallments: o.total || '',
-    counterparty: o.counterparty || o.desc || 'Compra',
+    purchaseDate: o.pd || '', counterparty: o.counterparty || o.desc || 'Compra',
   };
 }
 
@@ -33,13 +33,15 @@ function fixture() {
   rows.push(
     tx('d1', 'CREDIT', '2026-11-10T12:00:00Z', 300, { paymentType: 'SINGLE', billMonth: '2026-12' }),
     tx('d2', 'CREDIT', '2026-12-13T03:00:00Z', 100, { desc: 'TV 2/10', category: 'Electronics',
-      paymentType: 'INSTALLMENT', billMonth: '2026-12', inst: 2, total: 10, status: 'PENDING' }),
+      paymentType: 'INSTALLMENT', billMonth: '2026-12', inst: 2, total: 10, status: 'PENDING',
+      pd: '2026-10-13T20:00:00Z' }),
     tx('d3', 'CREDIT', '2026-11-12T12:00:00Z', -50, { desc: 'Estorno de compra', category: 'Shopping',
       paymentType: 'SINGLE', billMonth: '2026-12' }),
     tx('d4', 'CREDIT', '2026-11-08T12:00:00Z', -1000, { desc: 'Pagamento recebido',
       category: 'Credit card payment', paymentType: 'SINGLE', billMonth: '2026-12' }),
     tx('j1', 'CREDIT', '2027-01-13T03:00:00Z', 100, { desc: 'TV 3/10', category: 'Electronics',
-      paymentType: 'INSTALLMENT', billMonth: '2027-01', inst: 3, total: 10, status: 'PENDING' }),
+      paymentType: 'INSTALLMENT', billMonth: '2027-01', inst: 3, total: 10, status: 'PENDING',
+      pd: '2026-10-13T20:00:00Z' }),
   );
   ['08', '09', '10', '11'].forEach((m, i) => {
     rows.push(tx(`r${i}`, 'BANK', `2026-${m}-05T12:00:00Z`, -1500, {
@@ -109,7 +111,9 @@ test('ciclo com fechamento no mês anterior ao vencimento', () => {
 test('previsão do próximo mês', () => {
   const fc = A.forecastMonth(fixture(), bills, '2026-12', TODAY, 5000);
   const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
-  assert.equal(lines['Fatura do cartão — já lançado'], 350); // 300 + 100 − 50
+  assert.equal(lines['Fatura do cartão — parcelas'], 100);
+  assert.equal(lines['Fatura do cartão — outras compras já lançadas'], 250); // 300 − 50 (estorno)
+  assert.equal(fc.installmentsTotal, 100);
   approx(lines['Fatura do cartão — compras que ainda vão entrar'], 900 * 11 / 30);
   assert.equal(lines['Débitos recorrentes na conta'], 1500);
   approx(lines['Outros gastos na conta (Pix, débito)'], 30); // 90 / 3 meses
@@ -121,7 +125,8 @@ test('previsão do próximo mês', () => {
 test('previsão respeita as opções e os ignorados', () => {
   const fc = A.forecastMonth(fixture(), bills, '2027-01', TODAY, 5000, {
     includeCardEstimate: false, includeBankOther: false, excludedRecurring: ['IMOBILIARIA'] });
-  assert.deepEqual(fc.lines.map((l) => l.label), ['Fatura do cartão — já lançado']);
+  assert.deepEqual(fc.lines.map((l) => l.label),
+    ['Fatura do cartão — parcelas', 'Fatura do cartão — outras compras já lançadas']);
   assert.equal(fc.total, 100);
 });
 
@@ -142,6 +147,41 @@ test('estimativa soma os ciclos de cada cartão', () => {
   const fc = A.forecastMonth(txs, bills2, '2026-12', TODAY, 0, { includeBankOther: false });
   const est = fc.lines.find((l) => l.label.includes('ainda vão entrar'));
   approx(est.amount, 900 * 11 / 30 + (600 / 3) * 15 / 30);
+});
+
+test('chave da compra parcelada agrupa as parcelas', () => {
+  const t = byId(fixture());
+  assert.ok(A.purchaseKey(t.d2));
+  assert.equal(A.purchaseKey(t.d2), A.purchaseKey(t.j1)); // 2/10 e 3/10 da mesma compra
+  assert.equal(A.purchaseKey(t.d1), ''); // compra à vista não tem chave
+  const other = { ...t.d2, totalInstallments: 12 };
+  assert.notEqual(A.purchaseKey(other), A.purchaseKey(t.d2));
+  // centavos diferentes na 1ª parcela não separam a compra
+  assert.equal(A.purchaseKey({ ...t.d2, amount: 100.07 }), A.purchaseKey(t.d2));
+  // sem data da compra: usa descrição + nº de parcelas + valor
+  const noPd = { ...t.d2, purchaseDate: '' };
+  assert.equal(A.purchaseKey(noPd), A.purchaseKey({ ...t.j1, purchaseDate: '' }));
+  assert.equal(A.baseDescription('Loja X 12/12'), 'Loja X');
+});
+
+test('compra de outra pessoa sai da previsão e dos gastos, mas fica na conferência', () => {
+  const rows = fixture().map((t) => (t.id === 'd2' || t.id === 'j1'
+    ? { ...t, userCategory: A.THIRD_PARTY_USER_CATEGORY } : t));
+  const txs = A.classifyAll(rows);
+  const t = byId(txs);
+  assert.equal(t.d2.kind, 'thirdparty');
+  assert.equal(t.d2.spend, 0);
+  const fc = A.forecastMonth(txs, bills, '2026-12', TODAY, 5000);
+  const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
+  assert.equal(lines['Fatura do cartão — parcelas'], 0);
+  assert.equal(fc.thirdPartyTotal, 100);
+  assert.equal(fc.installments.length, 1); // continua listada (para poder desmarcar)
+  assert.equal(fc.installments[0].thirdParty, true);
+  assert.equal(A.forecastMonth(txs, bills, '2027-01', TODAY, 0).installmentsTotal, 0); // vale p/ todas
+  const dec = A.billCheck(txs, bills.concat([{ id: 'b12', accountId: 'card', dueDate: '2026-12-08',
+    closingDate: '2026-12-01', totalAmount: 350 }])).find((r) => r.billMonth === '2026-12');
+  assert.equal(dec.transactions, 350); // 300 + 100 − 50: a fatura oficial inclui a parcela
+  assert.ok(A.userCategoryOptions().includes(A.THIRD_PARTY_USER_CATEGORY));
 });
 
 test('recorrente exige atividade recente', () => {
@@ -180,7 +220,8 @@ test('normaliza transação da Pluggy e o favorecido', () => {
   assert.equal(r.billMonth, '');
   const card = A.normalizePluggyTx({ ...raw, description: 'Academia Exemplo 2/12', merchant: { name: 'Academia Exemplo LTDA' },
     creditCardMetadata: { paymentType: 'INSTALLMENT', billForecastDate: '2027-01', installmentNumber: 2,
-      totalInstallments: 12 } }, { id: 'c', type: 'CREDIT' });
+      totalInstallments: 12, purchaseDate: '2026-10-13T20:12:20.001Z' } }, { id: 'c', type: 'CREDIT' });
+  assert.equal(card.purchaseDate, '2026-10-13T20:12:20.001Z');
   assert.equal(card.counterparty, 'Academia Exemplo LTDA');
   assert.deepEqual([card.billMonth, card.installmentNumber, card.totalInstallments], ['2027-01', 2, 12]);
 });

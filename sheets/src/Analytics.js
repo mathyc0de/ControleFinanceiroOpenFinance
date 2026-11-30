@@ -19,6 +19,8 @@ var INTERNAL_CATEGORIES = [
 var INTERNAL_PREFIXES = ['Pagamento de fatura', 'Pagamento recebido', 'Aplicação', 'Resgate'];
 /** Categoria que o usuário escolhe em "Minha categoria" para tirar algo dos gastos. */
 var INTERNAL_USER_CATEGORY = 'Transferência interna';
+/** Compra feita para outra pessoa, que reembolsa: está na fatura, mas não é gasto seu. */
+var THIRD_PARTY_USER_CATEGORY = 'De outra pessoa';
 /** Brasil sem horário de verão desde 2019: UTC−3 fixo. */
 var BRT_OFFSET_MS = 3 * 3600 * 1000;
 var MONTH_NAMES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -47,8 +49,9 @@ var CATEGORY_PT = {
 /** Categorias oferecidas na lista de "Minha categoria" (o usuário pode digitar outras). */
 function userCategoryOptions() {
   var seen = {};
-  var out = [INTERNAL_USER_CATEGORY];
+  var out = [INTERNAL_USER_CATEGORY, THIRD_PARTY_USER_CATEGORY];
   seen[INTERNAL_USER_CATEGORY] = true;
+  seen[THIRD_PARTY_USER_CATEGORY] = true;
   Object.keys(CATEGORY_PT).forEach(function (k) {
     var v = CATEGORY_PT[k];
     if (!seen[v]) { seen[v] = true; out.push(v); }
@@ -176,8 +179,27 @@ function normalizePluggyTx(t, account) {
     billMonth: cc.billForecastDate || '',
     installmentNumber: cc.installmentNumber || '',
     totalInstallments: cc.totalInstallments || '',
+    purchaseDate: cc.purchaseDate || '',
     counterparty: counterpartyOf(t),
   };
+}
+
+/** "Loja X 2/10" -> "Loja X" */
+function baseDescription(desc) {
+  return String(desc || '').replace(/\s*\d{1,2}\/\d{1,2}\s*$/, '').trim();
+}
+
+/**
+ * Identifica a compra parcelada (igual em todas as parcelas dela). Não usa o valor:
+ * a primeira parcela costuma ter centavos de arredondamento diferentes.
+ */
+function purchaseKey(t) {
+  if (t.paymentType !== 'INSTALLMENT') return '';
+  var base = baseDescription(t.description).toLowerCase();
+  if (t.purchaseDate) {
+    return [t.accountId, String(t.purchaseDate).slice(0, 10), t.totalInstallments, base].join('|');
+  }
+  return [t.accountId, base, t.totalInstallments, Math.round(Math.abs(Number(t.amount)))].join('|');
 }
 
 function normalizeBill(accountId, b) {
@@ -243,6 +265,7 @@ function classifyTx(r) {
   var userCat = String(r.userCategory || '').trim();
   var category = userCat || r.pluggyCategory || '';
   var internal;
+  var thirdParty = userCat === THIRD_PARTY_USER_CATEGORY;
   if (userCat) {
     internal = userCat === INTERNAL_USER_CATEGORY;  // a escolha do usuário vence
   } else {
@@ -255,6 +278,7 @@ function classifyTx(r) {
   if (isCard) { spend = r.amount; kind = 'expense'; }            // compra (+) e estorno (−)
   else if (r.amount < 0) { spend = -r.amount; kind = 'expense'; } // débito na conta
   if (internal) { kind = 'internal'; spend = 0; }
+  if (thirdParty) { kind = 'thirdparty'; spend = 0; }
   var local = localDateOf(r.dateIso);
   var out = Object.assign({}, r);
   out.category = category;
@@ -387,18 +411,37 @@ function forecastMonth(txs, bills, target, today, salary, opts) {
   });
   var ids = Object.keys(cycles);
 
-  // 1. já lançado na fatura
+  // 1. já lançado na fatura: parcelas + demais compras/estornos
   var inBill = card.filter(function (t) { return t.billMonth === target; });
-  var installments = inBill.filter(function (t) { return t.paymentType === 'INSTALLMENT'; })
-    .sort(function (a, b) { return b.spend - a.spend; });
+  var instInBill = inBill.filter(function (t) { return t.paymentType === 'INSTALLMENT'; });
+  var installmentsTotal = round2(sum(instInBill, function (t) { return t.spend; }));
+  // lista inclui as parcelas de outras pessoas (para poder reativá-las)
+  var installments = txs.filter(function (t) {
+    return t.accountType === 'CREDIT' && t.billMonth === target && t.paymentType === 'INSTALLMENT' &&
+      (t.kind === 'expense' || t.kind === 'thirdparty');
+  }).map(function (t) {
+    var o = Object.assign({}, t);
+    o.thirdParty = t.kind === 'thirdparty';
+    o.installmentAmount = t.amount;
+    return o;
+  }).sort(function (a, b) { return b.installmentAmount - a.installmentAmount; });
+  var thirdPartyTotal = round2(sum(installments.filter(function (t) { return t.thirdParty; }),
+    function (t) { return t.installmentAmount; }));
   var allClosed = ids.length > 0 && ids.every(function (id) {
     return target < cycles[id].openBillMonth(today);
   });
+  var billNote = 'fatura que vence em ' + monthLabel(target) + (allClosed ? ' (fechada)' : '');
   lines.push({
-    label: 'Fatura do cartão — já lançado',
-    amount: round2(sum(inBill, function (t) { return t.spend; })),
-    detail: 'fatura que vence em ' + monthLabel(target) +
-      (allClosed ? ' (fechada)' : '; ' + installments.length + ' parcelas + compras já feitas'),
+    label: 'Fatura do cartão — parcelas',
+    amount: installmentsTotal,
+    detail: instInBill.length + ' parcelas; ' + billNote +
+      (thirdPartyTotal ? '; sem ' + brl(thirdPartyTotal) + ' de outras pessoas' : ''),
+    estimate: false,
+  });
+  lines.push({
+    label: 'Fatura do cartão — outras compras já lançadas',
+    amount: round2(sum(inBill, function (t) { return t.spend; }) - installmentsTotal),
+    detail: 'compras à vista, estornos e encargos já na ' + billNote,
     estimate: false,
   });
 
@@ -461,6 +504,7 @@ function forecastMonth(txs, bills, target, today, salary, opts) {
   return {
     month: target, salary: salary, lines: lines, total: total,
     remaining: round2(salary - total), installments: installments, recurring: rec,
+    installmentsTotal: installmentsTotal, thirdPartyTotal: thirdPartyTotal,
   };
 }
 
@@ -468,9 +512,10 @@ function forecastMonth(txs, bills, target, today, salary, opts) {
 function billCheck(txs, bills) {
   var sums = {};
   txs.forEach(function (t) {
-    if (t.accountType === 'CREDIT' && t.kind === 'expense' && t.billMonth) {
+    // valor bruto: compras de outras pessoas também estão na fatura oficial
+    if (t.accountType === 'CREDIT' && t.kind !== 'internal' && t.billMonth) {
       var k = t.accountId + '|' + t.billMonth;
-      sums[k] = (sums[k] || 0) + t.spend;
+      sums[k] = (sums[k] || 0) + t.amount;
     }
   });
   return bills.map(function (b) {
@@ -546,7 +591,8 @@ function availableMonths(txs, today) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    INTERNAL_USER_CATEGORY: INTERNAL_USER_CATEGORY, userCategoryOptions: userCategoryOptions,
+    INTERNAL_USER_CATEGORY: INTERNAL_USER_CATEGORY, THIRD_PARTY_USER_CATEGORY: THIRD_PARTY_USER_CATEGORY,
+    userCategoryOptions: userCategoryOptions, baseDescription: baseDescription, purchaseKey: purchaseKey,
     categoryPt: categoryPt, round2: round2, median: median, brl: brl, localDateOf: localDateOf,
     todayLocal: todayLocal, monthAdd: monthAdd, monthLabel: monthLabel,
     parseMonthLabel: parseMonthLabel, parseItemIds: parseItemIds, invalidItemIds: invalidItemIds,

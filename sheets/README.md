@@ -20,7 +20,7 @@ pessoa faz uma cópia do modelo e usa as **próprias** credenciais da Pluggy.
 
 | Aba | O que mostra |
 |---|---|
-| Previsão | Mês (próximos 6), salário, liga/desliga das estimativas, linhas da previsão, **sobra** e as parcelas da fatura |
+| Previsão | Mês (próximos 6), salário, liga/desliga das estimativas, linhas da previsão (com o **total das parcelas**), **sobra** e a lista de parcelas. Na lista, a caixa **É de outra pessoa?** tira da previsão e dos gastos todas as parcelas de uma compra que alguém te reembolsa |
 | Resumo | Gasto por categoria × mês anterior, maiores favorecidos, gastos × entradas em 12 meses, conferência das faturas |
 | Transações | Tudo o que foi importado. **Minha categoria** é editável e o sync nunca sobrescreve essa coluna |
 | Recorrentes | Débitos da conta que se repetem todo mês; marque **Ignorar** no que não é gasto fixo |
@@ -29,7 +29,8 @@ pessoa faz uma cópia do modelo e usa as **próprias** credenciais da Pluggy.
 
 Para o mês escolhido:
 
-1. **Fatura já lançada:** compras, parcelas e estornos que a Pluggy já atribui à fatura que vence no mês.
+1. **Fatura já lançada:** separada em **parcelas** e **outras compras** (à vista, estornos, encargos) que a
+   Pluggy já atribui à fatura que vence no mês.
 2. **Compras que ainda vão entrar** (estimativa, por cartão): média das compras à vista das 3 últimas faturas
    fechadas × a fração do ciclo que ainda falta.
 3. **Débitos recorrentes na conta** (estimativa): favorecidos que aparecem em pelo menos 3 dos últimos 6 meses
@@ -37,7 +38,8 @@ Para o mês escolhido:
 4. **Outros gastos da conta** (estimativa): média dos últimos 3 meses de Pix e débitos que não são recorrentes.
 
 **Sobra = salário − (1 + 2 + 3 + 4).** Pagamento de fatura, Pix para você mesmo e aplicações não contam como
-gasto. Para tirar qualquer transação dos gastos, use a categoria **Transferência interna** em "Minha categoria".
+gasto. Em "Minha categoria", **Transferência interna** tira a transação dos gastos, e **De outra pessoa** marca
+compras de terceiros: elas saem da previsão e dos gastos, mas continuam na conferência da fatura.
 
 ### Privacidade
 

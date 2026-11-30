@@ -244,7 +244,7 @@ function loadProject({ dataset, now, pageSize }) {
       newDataValidation: () => builder('validation', ['requireValueInList', 'setAllowInvalid', 'setHelpText']),
       newConditionalFormatRule: () => {
         const b = builder('cf', ['whenFormulaSatisfied', 'whenNumberLessThan', 'whenNumberGreaterThanOrEqualTo',
-          'setBackground', 'setFontColor', 'setItalic', 'setRanges']);
+          'setBackground', 'setFontColor', 'setItalic', 'setStrikethrough', 'setRanges']);
         const orig = b.whenFormulaSatisfied;
         b.whenFormulaSatisfied = (f) => { checkFormula(f); return orig(f); };
         return b;

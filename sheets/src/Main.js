@@ -47,6 +47,8 @@ function onEdit(e) {
     if (name === SHEET.FORECAST) {
       if ([NAMED.MONTH, NAMED.SALARY, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
         renderForecast_(ss, loadData_(ss), todayLocal());
+      } else if (r.getColumn() <= 6 && r.getLastColumn() >= 6 && r.getLastRow() >= FC.INST_ROW) {
+        toggleThirdPartyFromForecast_(ss, sh, r);
       }
     } else if (name === SHEET.SUMMARY) {
       if (touches_(r, ss.getRangeByName(NAMED.SUMMARY_MONTH))) renderSummary_(ss, loadData_(ss), todayLocal());
@@ -67,6 +69,23 @@ function onEdit(e) {
     console.warn('onEdit: ' + err);
     SpreadsheetApp.getActive().toast('Erro ao recalcular: ' + err.message, MENU_TITLE, 15);
   }
+}
+
+/** Checkbox "É de outra pessoa?" na lista de parcelas da Previsão. */
+function toggleThirdPartyFromForecast_(ss, sh, r) {
+  var first = Math.max(FC.INST_ROW, r.getRow());
+  var vals = sh.getRange(first, 6, r.getLastRow() - first + 1, 2).getValues();
+  var on = [];
+  var off = [];
+  vals.forEach(function (v) {
+    if (v[1]) (v[0] === true ? on : off).push(String(v[1]));
+  });
+  if (on.length) setThirdPartyPurchases_(ss, on, true);
+  if (off.length) setThirdPartyPurchases_(ss, off, false);
+  var data = loadData_(ss);
+  var today = todayLocal();
+  renderForecast_(ss, data, today);
+  renderSummary_(ss, data, today);
 }
 
 function touches_(a, b) {

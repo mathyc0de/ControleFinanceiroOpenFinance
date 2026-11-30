@@ -62,7 +62,8 @@ function renderForecast_(ss, data, today) {
   var target = selectMonth_(ss.getRangeByName(NAMED.MONTH), months);
 
   sh.getRange(FC.LINES_ROW, 1, FC.LINES_MAX, 4).clearContent().setFontWeight('normal');
-  sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, 5).clearContent();
+  sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, FC.INST_HEADERS.length).clearContent();
+  sh.getRange(FC.INST_ROW, 6, FC.INST_MAX, 1).removeCheckboxes();
   var salary = Number(ss.getRangeByName(NAMED.SALARY).getValue()) || 0;
   if (!ss.getRangeByName(NAMED.REMAINING)) repairLayout_(ss);  // planilha de versão antiga
   var remainingCell = ss.getRangeByName(NAMED.REMAINING);
@@ -87,13 +88,20 @@ function renderForecast_(ss, data, today) {
   ss.getRangeByName(NAMED.TOTAL).setValue(fc.total);
   remainingCell.setValue(salary > 0 ? fc.remaining : 'informe o salário');
 
-  sh.getRange(FC.INST_TITLE_ROW, 1).setValue('Parcelas na fatura de ' + monthLabel(target) +
-    ' (' + fc.installments.length + ')');
+  var own = fc.installments.filter(function (t) { return !t.thirdParty; }).length;
+  var title = 'Parcelas na fatura de ' + monthLabel(target) + ': ' + brl(fc.installmentsTotal) +
+    ' (' + own + (own === 1 ? ' parcela)' : ' parcelas)');
+  if (fc.thirdPartyTotal) title += ' · ' + brl(fc.thirdPartyTotal) + ' de outras pessoas, fora da previsão';
+  sh.getRange(FC.INST_TITLE_ROW, 1).setValue(title);
   var inst = fc.installments.slice(0, FC.INST_MAX).map(function (t) {
-    return [localDateCell_(t.localDate), t.description, t.spend,
-      t.installmentNumber ? t.installmentNumber + '/' + t.totalInstallments : '', t.categoryPt];
+    return [localDateCell_(t.localDate), t.description, t.installmentAmount,
+      t.installmentNumber ? t.installmentNumber + '/' + t.totalInstallments : '',
+      categoryPt(t.pluggyCategory), t.thirdParty, purchaseKey(t)];
   });
-  if (inst.length) sh.getRange(FC.INST_ROW, 1, inst.length, 5).setValues(inst);
+  if (inst.length) {
+    sh.getRange(FC.INST_ROW, 6, inst.length, 1).insertCheckboxes();
+    sh.getRange(FC.INST_ROW, 1, inst.length, FC.INST_HEADERS.length).setValues(inst);
+  }
   return fc;
 }
 

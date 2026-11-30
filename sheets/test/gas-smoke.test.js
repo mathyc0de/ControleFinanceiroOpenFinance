@@ -12,7 +12,7 @@ function raw(id, date, amount, o = {}) {
     id, date, description: o.desc || 'Compra', amount, status: o.status || 'POSTED',
     category: o.category || 'Groceries', merchant: null,
     creditCardMetadata: o.bill ? { paymentType: o.pt || 'SINGLE', billForecastDate: o.bill,
-      installmentNumber: o.inst, totalInstallments: o.total } : null,
+      installmentNumber: o.inst, totalInstallments: o.total, purchaseDate: o.pd } : null,
   };
 }
 
@@ -22,7 +22,11 @@ function dataset() {
   card.push(
     raw('d1', '2026-11-10T12:00:00Z', 300, { bill: '2026-12' }),
     raw('d2', '2026-12-13T03:00:00Z', 100, { desc: 'TV 2/10', category: 'Electronics', bill: '2026-12',
-      pt: 'INSTALLMENT', inst: 2, total: 10, status: 'PENDING' }),
+      pt: 'INSTALLMENT', inst: 2, total: 10, status: 'PENDING', pd: '2026-10-13T20:00:00Z' }),
+    raw('j1', '2027-01-13T03:00:00Z', 100, { desc: 'TV 3/10', category: 'Electronics', bill: '2027-01',
+      pt: 'INSTALLMENT', inst: 3, total: 10, status: 'PENDING', pd: '2026-10-13T20:00:00Z' }),
+    raw('m1', '2026-12-20T03:00:00Z', 60, { desc: 'Sofá 1/3', category: 'Houseware', bill: '2026-12',
+      pt: 'INSTALLMENT', inst: 1, total: 3, status: 'PENDING', pd: '2026-11-18T20:00:00Z' }),
     raw('d3', '2026-11-08T12:00:00Z', -1000, { desc: 'Pagamento recebido', category: 'Credit card payment', bill: '2026-12' }),
     raw('pend', '2026-11-19T12:00:00Z', 45, { desc: 'Compra pendente', bill: '2026-12', status: 'PENDING' }),
   );
@@ -97,7 +101,11 @@ test('planilha montada pela versão antiga é consertada ao abrir', () => {
   delete env.ss.named.PREV_SOBRA;
   sheet(env, 'Previsão').set(4, 5, '=IF(N(B5)>0, N(B5)-N(E5), "informe o salário")');
   sheet(env, 'Como começar').set(5, 1, '=HYPERLINK("https://meu.pluggy.ai","Abra meu.pluggy.ai")');
+  sheet(env, 'Transações').set(1, 21, '');           // sem a coluna purchaseDate
+  sheet(env, 'Previsão').set(19, 7, '');              // sem a coluna de chave das parcelas
   env.ctx.onOpen();
+  assert.equal(sheet(env, 'Transações').get(1, 21), 'purchaseDate');
+  assert.equal(sheet(env, 'Previsão').get(19, 6), 'É de outra pessoa?');
   assert.equal(sheet(env, 'Como começar').get(5, 1), 'Abra meu.pluggy.ai');
   assert.equal(sheet(env, 'Como começar').links.get('5:1'), 'https://meu.pluggy.ai');
   env.ctx.salvarConfiguracao(form());
@@ -124,7 +132,7 @@ test('configurar → sincronizar → previsão, resumo e recorrentes', () => {
   assert.ok(env.pluggy.calls.filter((c) => c.startsWith('/v2/transactions')).length > 2, 'paginou');
 
   const rows = txRows(env);
-  assert.equal(rows.length, 7 + 13);
+  assert.equal(rows.length, 9 + 13);
   const fatura = rows.find((r) => r[11] === 'd2');
   assert.equal(fatura[8], '2026-12'); // texto, não data
   assert.equal(fatura[9], '2/10');
@@ -134,7 +142,8 @@ test('configurar → sincronizar → previsão, resumo e recorrentes', () => {
   const prev = sheet(env, 'Previsão');
   const lines = prev.getRange('A10:B15').getValues().filter((r) => r[0]);
   const byLabel = Object.fromEntries(lines.map((r) => [r[0], r[1]]));
-  assert.equal(byLabel['Fatura do cartão — já lançado'], 445); // 300 + 100 + 45
+  assert.equal(byLabel['Fatura do cartão — parcelas'], 160); // TV 100 + sofá 60
+  assert.equal(byLabel['Fatura do cartão — outras compras já lançadas'], 345); // 300 + 45 pendente
   assert.equal(byLabel['Débitos recorrentes na conta'], 1500);
   const total = env.ss.getRangeByName('PREV_TOTAL').getValue();
   assert.equal(total, byLabel['Total previsto para dez/2026']);
@@ -178,6 +187,35 @@ test('edições do usuário recalculam e são preservadas no próximo sync', () 
   assert.equal(rows.find((r) => r[11] === 'o1')[5], 'Transferência interna');
   assert.equal(sheet(env, 'Recorrentes').getRange('G5').getValue(), true); // ignorado continua
   assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'jan/2027'); // escolha mantida
+});
+
+test('parcela marcada como de outra pessoa sai de todos os meses e pode ser reativada', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  const prev = sheet(env, 'Previsão');
+  const total0 = env.ss.getRangeByName('PREV_TOTAL').getValue();
+  const inst = prev.getRange('A20:G21').getValues();
+  assert.deepEqual(inst.map((r) => [r[1], r[2], r[5]]), [['TV 2/10', 100, false], ['Sofá 1/3', 60, false]]);
+  assert.ok(inst[0][6], 'chave da compra na coluna oculta');
+  assert.match(String(prev.getRange('A18').getValue()), /R\$ 160,00 \(2 parcelas\)/);
+
+  userEdit(env, 'Previsão', 'F20', true); // a TV é de outra pessoa
+  assert.equal(env.ss.getRangeByName('PREV_TOTAL').getValue(), Math.round((total0 - 100) * 100) / 100);
+  assert.match(String(prev.getRange('A18').getValue()), /R\$ 60,00 \(1 parcela\) · R\$ 100,00 de outras pessoas/);
+  const tv = txRows(env).filter((r) => /^TV/.test(r[1]));
+  assert.deepEqual(tv.map((r) => [r[5], r[6]]), [['De outra pessoa', 'de outra pessoa'], ['De outra pessoa', 'de outra pessoa']]);
+  // vale também para janeiro (parcela 3/10)
+  userEdit(env, 'Previsão', 'B4', 'jan/2027');
+  assert.equal(prev.getRange('F20').getValue(), true);
+  assert.match(String(prev.getRange('A18').getValue()), /R\$ 0,00 \(0 parcelas\) · R\$ 100,00 de outras pessoas/);
+  // sobrevive a um novo sync
+  env.ctx.sincronizarAgora();
+  assert.equal(prev.getRange('F20').getValue(), true);
+  // desmarcar reativa todas as parcelas
+  userEdit(env, 'Previsão', 'F20', false);
+  assert.ok(txRows(env).filter((r) => /^TV/.test(r[1])).every((r) => r[5] === '' && r[6] === 'gasto'));
+  userEdit(env, 'Previsão', 'B4', 'dez/2026');
+  assert.equal(env.ss.getRangeByName('PREV_TOTAL').getValue(), total0);
 });
 
 test('pendente que some da origem é removida; histórico antigo fica', () => {
