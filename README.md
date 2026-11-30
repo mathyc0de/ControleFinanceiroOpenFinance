@@ -1,10 +1,19 @@
 # Controle Financeiro Open Finance
 
-App pessoal que importa transações de contas e cartões via Open Finance
-([Meu Pluggy](https://meu.pluggy.ai)) e responde: **quanto vou gastar no mês que vem e quanto
-me sobra do salário?** Também mostra onde o dinheiro foi (categorias, favorecidos, evolução mensal).
+Importa transações de contas e cartões via Open Finance ([Meu Pluggy](https://meu.pluggy.ai)) e
+responde: **quanto vou gastar no mês que vem e quanto me sobra do salário?** Também mostra onde o
+dinheiro foi (categorias, favorecidos, evolução mensal).
 
-## v1 (este repositório hoje)
+## O produto: planilha-modelo do Google Sheets → [`sheets/`](sheets/README.md)
+
+Sem servidor e sem app: cada pessoa faz uma cópia da planilha-modelo e informa as **próprias**
+credenciais da Pluggy. O Apps Script importa as transações e preenche as abas Previsão, Resumo,
+Transações e Recorrentes. Veja [`sheets/README.md`](sheets/README.md).
+
+## v1 em Python (referência)
+
+A primeira versão, um dashboard local em Streamlit, continua aqui como implementação de referência.
+A lógica da planilha é um porte dela, e as duas foram conferidas uma contra a outra (paridade).
 
 - `finance/pluggy.py`: cliente somente leitura da API da Pluggy (`/v2/transactions` com cursor, `/bills`).
 - `finance/sync.py`: sync idempotente Pluggy → SQLite (`data/finance.db`).
@@ -47,4 +56,5 @@ cp .env.example .env   # preencha as credenciais e os itemId
 ## Planejamento
 
 - `plano-app-financas-openfinance.md`: plano completo.
-- `plans/brainstorm_v1-previsao-gastos.md` e `plans/brainstorm_v2-app-celular.md`: escopo da v1 e da v2.
+- `plans/brainstorm_v1-previsao-gastos.md`: escopo da v1.
+- `plans/brainstorm_planilha-google-sheets.md`: escopo da planilha (substitui o app da v2, abandonado).

@@ -1,5 +1,7 @@
 # Brainstorm: v2 — App no celular + correção de categorias
 
+> **Status: abandonado em 2026-11-30.** Substituído por `brainstorm_planilha-google-sheets.md` (planilha Google Sheets + Apps Script, sem back-end e sem app).
+
 **Data:** 2026-11-30
 
 ---

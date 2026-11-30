@@ -1,0 +1,229 @@
+/**
+ * Cria as abas e o layout fixo (títulos, entradas, formatos, intervalos nomeados).
+ * Idempotente: só monta o que estiver faltando. Roda no onOpen, então uma cópia
+ * nova da planilha se monta sozinha.
+ */
+
+var NAMED = {
+  MONTH: 'PREV_MES',
+  SALARY: 'PREV_SALARIO',
+  CARD_ESTIMATE: 'PREV_ESTIMAR_CARTAO',
+  BANK_OTHER: 'PREV_OUTROS_CONTA',
+  TOTAL: 'PREV_TOTAL',
+  SUMMARY_MONTH: 'RES_MES',
+};
+
+// Previsão
+var FC = { STATUS: 'A2', LINES_ROW: 10, LINES_MAX: 6, INST_TITLE_ROW: 18, INST_ROW: 20, INST_MAX: 120 };
+// Resumo
+var SM = {
+  STATUS: 'A2', KPI_ROW: 4, CAT_TITLE: 8, CAT_ROW: 10, CAT_MAX: 30,
+  TOP_TITLE: 42, TOP_ROW: 44, TOP_MAX: 10,
+  SERIES_TITLE: 56, SERIES_ROW: 58, SERIES_N: 12,
+  CHECK_TITLE: 72, CHECK_ROW: 74, CHECK_MAX: 36,
+};
+// Recorrentes
+var RC = { HEADER_ROW: 4, ROW: 5, MAX: 200 };
+
+var COLOR = { HEADER_BG: '#f1f3f4', MUTED: '#666666', BLUE: '#257de0', ORANGE: '#f47230' };
+
+function ensureSheets(ss) {
+  ss = ss || SpreadsheetApp.getActive();
+  var created = [];
+  var builders = [
+    [SHEET.START, setupStartSheet_],
+    [SHEET.FORECAST, setupForecastSheet_],
+    [SHEET.SUMMARY, setupSummarySheet_],
+    [SHEET.TX, setupTxSheet_],
+    [SHEET.RECURRING, setupRecurringSheet_],
+    [SHEET.ACCOUNTS, setupHiddenSheet_],
+    [SHEET.BILLS, setupHiddenSheet_],
+    [SHEET.LOG, setupHiddenSheet_],
+  ];
+  if (builders.every(function (b) { return ss.getSheetByName(b[0]); })) return created;
+
+  ss.setSpreadsheetLocale('pt_BR');
+  ss.setSpreadsheetTimeZone('America/Sao_Paulo');
+  builders.forEach(function (b, i) {
+    var sh = ss.getSheetByName(b[0]);
+    if (!sh) {
+      sh = ss.insertSheet(b[0], Math.min(i, ss.getSheets().length));
+      b[1](ss, sh);
+      created.push(b[0]);
+    }
+  });
+  // remove a aba padrão vazia de uma planilha nova
+  ['Sheet1', 'Página1', 'Planilha1'].forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+  });
+  return created;
+}
+
+function title_(sh, a1, text) {
+  sh.getRange(a1).setValue(text).setFontSize(18).setFontWeight('bold');
+}
+
+function header_(range) {
+  range.setFontWeight('bold').setBackground(COLOR.HEADER_BG);
+}
+
+function setupHiddenSheet_(ss, sh) {
+  sh.hideSheet();
+}
+
+function setupStartSheet_(ss, sh) {
+  sh.setColumnWidth(1, 900);
+  var lines = [
+    ['💸 Controle Financeiro Open Finance', 'title'],
+    ['Previsão de quanto você vai gastar no mês que vem e quanto sobra do salário, com dados ' +
+      'importados automaticamente das suas contas e cartões via Open Finance (Pluggy).', 'muted'],
+    ['', ''],
+    ['1. Conecte seus bancos no Meu Pluggy (gratuito para uso pessoal)', 'h'],
+    ['=HYPERLINK("https://meu.pluggy.ai","Abra meu.pluggy.ai, crie sua conta e conecte suas contas e cartões ' +
+      '(consentimento do Open Finance).")', ''],
+    ['2. Crie suas credenciais de desenvolvedor na Pluggy', 'h'],
+    ['=HYPERLINK("https://dashboard.pluggy.ai","No Dashboard da Pluggy (dashboard.pluggy.ai), crie uma conta.")', ''],
+    ['Em Customization/Personalização → Conectores, adicione o conector "MeuPluggy" ANTES de criar a aplicação.', ''],
+    ['Crie uma aplicação (Development) e copie o Client ID e o Client Secret.', ''],
+    ['3. Gere os Item IDs (um por banco)', 'h'],
+    ['Na aplicação Demo do Dashboard, conecte o "MeuPluggy" e autorize sua conta (OAuth). Isso cria um ' +
+      'item por banco. Copie o Item ID de cada um (formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).', ''],
+    ['4. Configure esta planilha', 'h'],
+    ['Menu 💸 Finanças → Configurar credenciais da Pluggy. Na primeira vez o Google pede autorização: ' +
+      'escolha sua conta → "Avançado" → "Acessar … (não seguro)" → Permitir. O script é desta cópia, ' +
+      'roda na sua conta Google e só se comunica com api.pluggy.ai.', ''],
+    ['Cole o Client ID, o Client Secret e os Item IDs → Testar conexão → Salvar e sincronizar.', ''],
+    ['5. Informe seu salário', 'h'],
+    ['Na aba Previsão, digite seu salário líquido mensal. Pronto: veja a sobra prevista do mês que vem.', ''],
+    ['', ''],
+    ['Como funciona', 'h'],
+    ['• Previsão: fatura do cartão já lançada (inclui parcelas futuras) + estimativa das compras que ainda ' +
+      'vão entrar no ciclo + débitos recorrentes da conta + média dos outros gastos da conta.', ''],
+    ['• Pagamento de fatura, Pix para você mesmo e aplicações não contam como gasto (evita dupla contagem).', ''],
+    ['• Em Transações, a coluna "Minha categoria" corrige a categoria e nunca é sobrescrita. Use ' +
+      '"Transferência interna" para tirar algo dos gastos.', ''],
+    ['• Em Recorrentes, marque "Ignorar" no que não é gasto fixo de verdade.', ''],
+    ['• A planilha atualiza sozinha 2x por dia (menu → Ativar atualização automática). O Meu Pluggy ' +
+      'atualiza os dados dos bancos 1x por dia.', ''],
+    ['', ''],
+    ['Privacidade', 'h'],
+    ['• Suas credenciais ficam guardadas nas propriedades do script, visíveis só para você ' +
+      '(nunca em células). Para apagá-las: menu → Remover minhas credenciais.', ''],
+    ['• Quem tiver acesso a esta planilha vê suas transações: não compartilhe sua cópia.', ''],
+    ['• O plano gratuito do Meu Pluggy é para uso pessoal: cada pessoa usa as próprias credenciais.', ''],
+  ];
+  lines.forEach(function (l, i) {
+    var cell = sh.getRange(i + 1, 1);
+    cell.setValue(l[0]).setWrap(true).setVerticalAlignment('middle');
+    if (l[1] === 'title') cell.setFontSize(20).setFontWeight('bold');
+    else if (l[1] === 'h') cell.setFontSize(13).setFontWeight('bold');
+    else if (l[1] === 'muted') cell.setFontColor(COLOR.MUTED);
+  });
+  sh.setHiddenGridlines(true);
+}
+
+function setupForecastSheet_(ss, sh) {
+  sh.setHiddenGridlines(true);
+  [330, 140, 110, 470, 150].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  title_(sh, 'A1', '💸 Previsão do mês');
+  sh.getRange(FC.STATUS).setFontColor(COLOR.MUTED).setFontStyle('italic');
+
+  sh.getRange('A4:A7').setValues([['Mês'], ['Salário líquido mensal'], ['Estimar compras futuras no cartão'],
+    ['Incluir outros gastos da conta (Pix, débito)']]).setFontWeight('bold');
+  sh.getRange('B4').setNumberFormat('@').setBackground('#fff8e1');
+  sh.getRange('B5').setNumberFormat(CURRENCY_FMT).setBackground('#fff8e1')
+    .setNote('Digite seu salário líquido (o que cai na conta).');
+  sh.getRange('B6:B7').insertCheckboxes().setValue(true);
+  ss.setNamedRange(NAMED.MONTH, sh.getRange('B4'));
+  ss.setNamedRange(NAMED.SALARY, sh.getRange('B5'));
+  ss.setNamedRange(NAMED.CARD_ESTIMATE, sh.getRange('B6'));
+  ss.setNamedRange(NAMED.BANK_OTHER, sh.getRange('B7'));
+
+  sh.getRange('D4:D5').setValues([['Sobra prevista'], ['Gastos previstos']])
+    .setHorizontalAlignment('right').setFontWeight('bold');
+  var sobra = sh.getRange('E4');
+  sobra.setFormula('=IF(N(B5)>0, N(B5)-N(E5), "informe o salário")')
+    .setNumberFormat(CURRENCY_FMT).setFontSize(16).setFontWeight('bold');
+  sh.getRange('E5').setNumberFormat(CURRENCY_FMT).setFontSize(12).setFontWeight('bold');
+  ss.setNamedRange(NAMED.TOTAL, sh.getRange('E5'));
+  sh.setConditionalFormatRules(sh.getConditionalFormatRules().concat([
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($E$4), $E$4<0)')
+      .setBackground('#fde8e8').setRanges([sobra]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER($E$4), $E$4>=0)')
+      .setBackground('#e6f4ea').setRanges([sobra]).build(),
+  ]));
+
+  header_(sh.getRange(FC.LINES_ROW - 1, 1, 1, 4).setValues([['Item', 'Valor', 'Tipo', 'Como foi calculado']]));
+  sh.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
+  sh.getRange(FC.LINES_ROW, 4, FC.LINES_MAX, 1).setWrap(true);
+
+  sh.getRange(FC.INST_TITLE_ROW, 1).setValue('Parcelas na fatura deste mês').setFontSize(13).setFontWeight('bold');
+  header_(sh.getRange(FC.INST_ROW - 1, 1, 1, 5).setValues([['Data', 'Descrição', 'Valor', 'Parcela', 'Categoria']]));
+  sh.getRange(FC.INST_ROW, 1, FC.INST_MAX, 1).setNumberFormat(DATE_FMT);
+  sh.getRange(FC.INST_ROW, 3, FC.INST_MAX, 1).setNumberFormat(CURRENCY_FMT);
+  sh.getRange(FC.INST_ROW, 4, FC.INST_MAX, 1).setNumberFormat('@');
+  sh.setFrozenRows(2);
+}
+
+function setupSummarySheet_(ss, sh) {
+  sh.setHiddenGridlines(true);
+  [280, 130, 130, 130, 30].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  title_(sh, 'A1', '📊 Onde gastei');
+  sh.getRange(SM.STATUS).setFontColor(COLOR.MUTED).setFontStyle('italic');
+  sh.getRange('A3').setValue('Mês').setFontWeight('bold');
+  sh.getRange('B3').setNumberFormat('@').setBackground('#fff8e1');
+  ss.setNamedRange(NAMED.SUMMARY_MONTH, sh.getRange('B3'));
+  sh.getRange(SM.KPI_ROW, 1, 3, 1).setValues([['Gasto no mês'], ['Mês anterior'], ['Entradas no mês']])
+    .setFontWeight('bold');
+  sh.getRange(SM.KPI_ROW, 2, 3, 1).setNumberFormat(CURRENCY_FMT);
+  sh.getRange(SM.KPI_ROW, 2).setFontSize(14).setFontWeight('bold');
+
+  var sections = [
+    [SM.CAT_TITLE, SM.CAT_ROW, ['Categoria', 'Este mês', 'Mês anterior', 'Variação'], 'Por categoria', SM.CAT_MAX],
+    [SM.TOP_TITLE, SM.TOP_ROW, ['Onde', 'Total', 'Vezes'], 'Maiores favorecidos', SM.TOP_MAX],
+    [SM.SERIES_TITLE, SM.SERIES_ROW, ['Mês', 'Gastos', 'Entradas'], 'Gastos × entradas — últimos 12 meses', SM.SERIES_N],
+    [SM.CHECK_TITLE, SM.CHECK_ROW, ['Fatura', 'Total oficial', 'Soma das transações', 'Diferença'],
+      'Conferência das faturas (a diferença costuma ser juros, encargos ou saldo anterior)', SM.CHECK_MAX],
+  ];
+  sections.forEach(function (s) {
+    sh.getRange(s[0], 1).setValue(s[3]).setFontSize(13).setFontWeight('bold');
+    header_(sh.getRange(s[1] - 1, 1, 1, s[2].length).setValues([s[2]]));
+    sh.getRange(s[1], 1, s[4], 1).setNumberFormat('@');
+    sh.getRange(s[1], 2, s[4], 3).setNumberFormat(CURRENCY_FMT);
+  });
+  sh.getRange(SM.TOP_ROW, 3, SM.TOP_MAX, 1).setNumberFormat('0');
+  sh.setFrozenRows(2);
+}
+
+function setupTxSheet_(ss, sh) {
+  header_(sh.getRange(1, 1, 1, TX_NCOLS).setValues([TX_HEADERS]));
+  sh.setFrozenRows(1);
+  [90, 320, 110, 170, 150, 170, 80, 80, 70, 60, 220].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.hideColumns(TX_VISIBLE + 1, TX_NCOLS - TX_VISIBLE);
+  sh.getRange(1, TX_COL.USER_CATEGORY).setBackground('#fff8e1')
+    .setNote('Corrija a categoria aqui (o sync nunca sobrescreve esta coluna). "' + INTERNAL_USER_CATEGORY +
+      '" tira a transação dos gastos.');
+  sh.getRange(1, 3).setNote('Saída negativa, entrada positiva.');
+  sh.getRange(1, 9).setNote('Mês de vencimento da fatura do cartão em que a transação entra.');
+  sh.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G2="interna"')
+      .setFontColor('#9aa0a6').setRanges([sh.getRange('A2:K')]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$H2="Pendente"')
+      .setItalic(true).setRanges([sh.getRange('A2:K')]).build(),
+  ]);
+}
+
+function setupRecurringSheet_(ss, sh) {
+  sh.setHiddenGridlines(true);
+  [300, 70, 130, 100, 160, 110, 150].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  title_(sh, 'A1', '🔁 Débitos recorrentes na conta');
+  sh.getRange('A2').setValue('Saídas da conta corrente que se repetem mês a mês (mesmo favorecido em 3 ' +
+    'dos últimos 6 meses). Marque "Ignorar" no que não é gasto fixo: sai da previsão.')
+    .setFontColor(COLOR.MUTED).setWrap(false);
+  header_(sh.getRange(RC.HEADER_ROW, 1, 1, 7).setValues([['Favorecido', 'Meses', 'Valor esperado',
+    'Último mês', 'Categoria', 'Pago este mês', 'Ignorar na previsão']]));
+  sh.getRange(RC.ROW, 3, RC.MAX, 1).setNumberFormat(CURRENCY_FMT);
+  sh.getRange(RC.ROW, 4, RC.MAX, 1).setNumberFormat('@');
+  sh.setFrozenRows(RC.HEADER_ROW);
+}
