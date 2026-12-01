@@ -1,5 +1,5 @@
 /**
- * Preenche as abas Previsão e Resumo a partir dos dados salvos.
+ * Preenche as abas Faturas e Resumo a partir dos dados salvos.
  * Não acessa a rede: pode rodar no onEdit (gatilho simples).
  */
 
@@ -14,7 +14,6 @@ function renderAll(ss, data) {
   if (applyThirdPartyMarks_(ss, readListMarks_(ss)).changed) data = null;
   data = data || loadData_(ss);
   var today = todayLocal();
-  renderForecast_(ss, data, today);
   renderInvoices_(ss, data, today);
   renderSummary_(ss, data, today);
 }
@@ -59,70 +58,6 @@ function selectMonth_(cell, months) {
   return chosen;
 }
 
-// ------------------------------------------------------------------ Previsão
-
-function itemOrigin_(t) {
-  if (t.accountType !== 'CREDIT') return 'Conta';
-  if (t.paymentType === 'INSTALLMENT' && t.installmentNumber) {
-    return 'Cartão · parcela ' + t.installmentNumber + '/' + t.totalInstallments;
-  }
-  return 'Cartão';
-}
-
-function renderForecast_(ss, data, today) {
-  var sh = sheet_(ss, SHEET.FORECAST);
-  sh.getRange(FC.STATUS).setValue(statusLine_(ss));
-  var months = [];
-  for (var i = 0; i <= 6; i++) months.push(monthAdd(monthOf(today), i));  // mês atual + 6
-  var target = selectMonth_(ss.getRangeByName(NAMED.MONTH), months);
-  var isCurrent = target === monthOf(today);
-  sh.getRange('D4').setValue(isCurrent ? 'Resta no mês' : 'Sobra prevista');
-
-  sh.getRange(FC.LINES_ROW, 1, FC.LINES_MAX, 4).clearContent().setFontWeight('normal');
-  sh.getRange(FC.ITEM_ROW, 1, FC.ITEM_MAX, FC.ITEM_HEADERS.length).clearContent();
-  sh.getRange(FC.ITEM_ROW, 6, FC.ITEM_MAX, 1).removeCheckboxes();
-  var salary = Number(ss.getRangeByName(NAMED.SALARY).getValue()) || 0;
-  if (!ss.getRangeByName(NAMED.REMAINING)) repairLayout_(ss);  // planilha de versão antiga
-  var remainingCell = ss.getRangeByName(NAMED.REMAINING);
-  if (!data.txs.length) {
-    ss.getRangeByName(NAMED.TOTAL).setValue(0);
-    remainingCell.setValue(salary > 0 ? salary : 'informe o salário');
-    sh.getRange(FC.ITEM_TITLE_ROW, 1).setValue('Gastos do mês');
-    sh.getRange(FC.LINES_ROW, 1).setValue('Sem transações ainda: menu 💸 Finanças → Configurar credenciais da Pluggy.');
-    return null;
-  }
-
-  var fc = forecastMonth(data.txs, data.bills, target, today, salary, {
-    includeCardEstimate: ss.getRangeByName(NAMED.CARD_ESTIMATE).getValue() !== false,
-    includeBankOther: ss.getRangeByName(NAMED.BANK_OTHER).getValue() !== false,
-  });
-  var rows = fc.lines.map(function (l) {
-    return [l.label, l.amount, l.estimate ? 'estimativa' : 'já lançado', l.detail];
-  });
-  rows.push([(isCurrent ? 'Total do mês (' : 'Total previsto para ') + monthLabel(target) +
-    (isCurrent ? ')' : ''), fc.total, '', '']);
-  sh.getRange(FC.LINES_ROW, 1, rows.length, 4).setValues(rows);
-  sh.getRange(FC.LINES_ROW + rows.length - 1, 1, 1, 2).setFontWeight('bold');
-  ss.getRangeByName(NAMED.TOTAL).setValue(fc.total);
-  remainingCell.setValue(salary > 0 ? fc.remaining : 'informe o salário');
-
-  var title = 'Gastos de ' + monthLabel(target) + ' já lançados: ' + brl(fc.itemsTotal) + ' (' +
-    fc.itemsCount + (fc.itemsCount === 1 ? ' item' : ' itens') + ')';
-  if (fc.thirdPartyTotal) title += ' · ' + brl(fc.thirdPartyTotal) + ' de outras pessoas, fora da conta';
-  sh.getRange(FC.ITEM_TITLE_ROW, 1).setValue(title);
-  sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_IDLE);
-  sh.getRange(FC.APPLY).setValue(false);
-  var items = fc.items.slice(0, FC.ITEM_MAX).map(function (t) {
-    return [localDateCell_(t.localDate), t.description, t.value, itemOrigin_(t),
-      categoryPt(t.pluggyCategory), t.thirdParty, t.key];
-  });
-  if (items.length) {
-    sh.getRange(FC.ITEM_ROW, 6, items.length, 1).insertCheckboxes();
-    sh.getRange(FC.ITEM_ROW, 1, items.length, FC.ITEM_HEADERS.length).setValues(items);
-  }
-  return fc;
-}
-
 // ------------------------------------------------------------------ Faturas
 
 function shortDate_(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
@@ -131,8 +66,9 @@ function renderInvoices_(ss, data, today) {
   var sh = ss.getSheetByName(SHEET.INVOICES);
   if (!sh) return;
   sh.getRange(FT.STATUS).setValue(statusLine_(ss));
-  sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_IDLE);
+  sh.getRange(FT.APPLY_LABEL).setValue(FT.APPLY_IDLE);
   sh.getRange(FT.APPLY).setValue(false);
+  renderCurrentMonth_(ss, sh, data, today);
   var cur = monthOf(today);
   [[cur, 'Fatura atual'], [monthAdd(cur, 1), 'Próxima fatura']].forEach(function (b, i) {
     var c0 = FT.BLOCKS[i];
@@ -167,6 +103,34 @@ function renderInvoices_(ss, data, today) {
       sh.getRange(FT.ITEM_ROW, c0, items.length, FT.HEADERS.length).setValues(items);
     }
   });
+}
+
+/**
+ * Topo da aba Faturas: gastos do mês atual (visão de caixa: fatura que vence no mês +
+ * conta) e "Resta no mês" = salário − gastos, com o detalhamento à direita.
+ */
+function renderCurrentMonth_(ss, sh, data, today) {
+  var col = FT.MONTH_LINES_COL;
+  sh.getRange(FT.MONTH_LINES_ROW, col, FT.MONTH_LINES_MAX, 3).clearContent();
+  var salary = Number(ss.getRangeByName(NAMED.SALARY).getValue()) || 0;
+  var remainingCell = ss.getRangeByName(NAMED.REMAINING);
+  if (!data.txs.length) {
+    ss.getRangeByName(NAMED.TOTAL).setValue(0);
+    remainingCell.setValue(salary > 0 ? salary : 'informe o salário');
+    sh.getRange(FT.MONTH_LINES_ROW, col)
+      .setValue('Sem transações ainda: menu 💸 Finanças → Configurar credenciais da Pluggy.');
+    return null;
+  }
+  var fc = forecastMonth(data.txs, data.bills, monthOf(today), today, salary);
+  ss.getRangeByName(NAMED.TOTAL).setValue(fc.total);
+  remainingCell.setValue(salary > 0 ? fc.remaining : 'informe o salário');
+  var lines = fc.lines.slice(0, FT.MONTH_LINES_MAX);
+  if (lines.length) {
+    sh.getRange(FT.MONTH_LINES_ROW, col, lines.length, 3).setValues(lines.map(function (l) {
+      return [l.label + (l.estimate ? ' (estimativa)' : ''), '', l.amount];
+    }));
+  }
+  return fc;
 }
 
 // ------------------------------------------------------------------ Resumo

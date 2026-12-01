@@ -15,7 +15,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu(MENU_TITLE)
     .addItem('Configurar credenciais da Pluggy…', 'abrirConfiguracao')
     .addItem('Sincronizar agora', 'sincronizarAgora')
-    .addItem('Recalcular previsão e resumo', 'recalcular')
+    .addItem('Recalcular faturas e resumo', 'recalcular')
     .addItem('Preparar / atualizar planilha', 'prepararPlanilha')
     .addSeparator()
     .addItem('Ativar atualização automática (2x por dia)', 'ativarAtualizacaoAutomatica')
@@ -36,7 +36,7 @@ function onOpen() {
   }
 }
 
-/** Recalcula ao mudar mês, salário, opções, "Aplicar marcações" ou "Minha categoria" (sem rede). */
+/** Recalcula ao mudar o salário, "Aplicar marcações", o mês do Resumo ou "Minha categoria" (sem rede). */
 function onEdit(e) {
   if (!e || !e.range) return;
   try {
@@ -44,33 +44,27 @@ function onEdit(e) {
     var sh = e.range.getSheet();
     var name = sh.getName();
     var r = e.range;
-    if (name === SHEET.FORECAST) {
-      if ([NAMED.MONTH, NAMED.SALARY, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
+    if (name === SHEET.INVOICES) {
+      if (touches_(r, ss.getRangeByName(NAMED.SALARY))) {
         applyMarksAndRender_(ss);
-      } else if (touches_(r, sh.getRange(FC.APPLY))) {
-        if (sh.getRange(FC.APPLY).getValue() === true) applyMarksAndRender_(ss);
-      } else if (r.getColumn() <= 6 && r.getLastColumn() >= 6 && r.getLastRow() >= FC.ITEM_ROW) {
-        // marcação em lote: só sinaliza (a linha já fica riscada pela formatação condicional)
-        sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_PENDING);
-      }
-    } else if (name === SHEET.INVOICES) {
-      if (touches_(r, sh.getRange(FT.APPLY))) {
+      } else if (touches_(r, sh.getRange(FT.APPLY))) {
         if (sh.getRange(FT.APPLY).getValue() === true) applyMarksAndRender_(ss);
       } else if (r.getLastRow() >= FT.ITEM_ROW && FT.BLOCKS.some(function (c0) {
         return r.getColumn() <= c0 + 5 && r.getLastColumn() >= c0 + 5;
       })) {
-        sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_PENDING);
+        // marcação em lote: só sinaliza (a linha já fica riscada pela formatação condicional)
+        sh.getRange(FT.APPLY_LABEL).setValue(FT.APPLY_PENDING);
       }
     } else if (name === SHEET.SUMMARY) {
       if (touches_(r, ss.getRangeByName(NAMED.SUMMARY_MONTH))) renderSummary_(ss, loadData_(ss), todayLocal());
     } else if (name === SHEET.TX) {
+      // aba oculta, mas quem a reexibir ainda pode corrigir "Minha categoria"
       var c = TX_COL.USER_CATEGORY;
       if (r.getColumn() <= c && r.getLastColumn() >= c && r.getLastRow() >= 2) {
         var first = Math.max(2, r.getRow());
         refreshKindForRows_(sh, first, r.getLastRow() - first + 1);
         var data = loadData_(ss);
         var today = todayLocal();
-        renderForecast_(ss, data, today);
         renderInvoices_(ss, data, today);
         renderSummary_(ss, data, today);
       }
@@ -81,32 +75,27 @@ function onEdit(e) {
   }
 }
 
-/** Marcações "É de outra pessoa?" das listas (Previsão e Faturas): { itemKey: [bool, ...] }. */
+/** Marcações "É de outra pessoa?" das duas faturas: { itemKey: [bool, ...] }. */
 function readListMarks_(ss) {
   var marks = {};
-  var add = function (rows) {
-    rows.forEach(function (v) {
+  var inv = ss.getSheetByName(SHEET.INVOICES);
+  if (!inv) return marks;
+  FT.BLOCKS.forEach(function (c0) {
+    inv.getRange(FT.ITEM_ROW, c0 + 5, FT.ITEM_MAX, 2).getValues().forEach(function (v) {
       if (v[1]) (marks[String(v[1])] = marks[String(v[1])] || []).push(v[0] === true);
     });
-  };
-  var fc = ss.getSheetByName(SHEET.FORECAST);
-  if (fc) add(fc.getRange(FC.ITEM_ROW, 6, FC.ITEM_MAX, 2).getValues());
-  var inv = ss.getSheetByName(SHEET.INVOICES);
-  if (inv) {
-    FT.BLOCKS.forEach(function (c0) { add(inv.getRange(FT.ITEM_ROW, c0 + 5, FT.ITEM_MAX, 2).getValues()); });
-  }
+  });
   return marks;
 }
 
 /**
- * Aplica as marcações pendentes da lista (em lote) e recalcula a Previsão. O Resumo
- * (com gráficos, mais lento) só é refeito se alguma marcação mudou de fato.
+ * Aplica as marcações pendentes (em lote) e recalcula a aba Faturas. O Resumo (com
+ * gráficos, mais lento) só é refeito se alguma marcação mudou de fato.
  */
 function applyMarksAndRender_(ss) {
   var today = todayLocal();
   var res = applyThirdPartyMarks_(ss, readListMarks_(ss));
   var data = { txs: res.txs, bills: readBills_(ss) };
-  renderForecast_(ss, data, today);
   renderInvoices_(ss, data, today);
   if (res.changed) renderSummary_(ss, data, today);
   return res.changed;
@@ -132,7 +121,7 @@ function prepararPlanilha() {
 function recalcular() {
   var ss = SpreadsheetApp.getActive();
   renderAll(ss);
-  ss.toast('Previsão e resumo recalculados.', MENU_TITLE, 5);
+  ss.toast('Faturas e resumo recalculados.', MENU_TITLE, 5);
 }
 
 function sincronizarAgora() {

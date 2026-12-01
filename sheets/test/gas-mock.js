@@ -146,6 +146,12 @@ class Sheet {
     this.data = moved;
   }
   hideSheet() { this.hidden = true; return this; }
+  isSheetHidden() { return this.hidden; }
+  setName(n) {
+    if (this.ss.getSheetByName(n)) throw new Error('Já existe uma aba ' + n);
+    this.name = n;
+    return this;
+  }
   getCharts() { return this.charts.slice(); }
   removeChart(c) { this.charts = this.charts.filter((x) => x !== c); }
   insertChart(c) { this.charts.push(c); }
@@ -172,9 +178,20 @@ class Spreadsheet {
     this.sheets.splice(index === undefined ? this.sheets.length : index, 0, sh);
     return sh;
   }
-  deleteSheet(sh) { this.sheets = this.sheets.filter((s) => s !== sh); }
+  deleteSheet(sh) {
+    if (!this.sheets.includes(sh)) throw new Error('Aba já apagada');
+    this.sheets = this.sheets.filter((s) => s !== sh);
+  }
   setNamedRange(n, r) { this.named[n] = r; }
-  getRangeByName(n) { return this.named[n] || null; }
+  removeNamedRange(n) {
+    if (!(n in this.named)) throw new Error('Intervalo nomeado inexistente: ' + n);
+    delete this.named[n];
+  }
+  // como no Google: o nome de uma aba apagada deixa de apontar para algum lugar
+  getRangeByName(n) {
+    const r = this.named[n];
+    return r && this.sheets.includes(r.sheet) ? r : null;
+  }
   setSpreadsheetLocale(l) { LOCALE = l; this.locale = l; }
   setSpreadsheetTimeZone(tz) { this.tz = tz; }
   getSpreadsheetTimeZone() { return this.tz || 'America/Sao_Paulo'; }

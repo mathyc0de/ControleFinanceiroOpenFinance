@@ -106,7 +106,7 @@
         busy(false, '');
         out.className = res.status === 'error' ? 'err' : 'ok';
         out.textContent = (res.status === 'error' ? '⚠️ ' : '✓ ') + res.summary +
-          (res.errors.length ? '\n\nAvisos:\n• ' + res.errors.join('\n• ') : '\n\nPronto! Veja a aba Previsão.');
+          (res.errors.length ? '\n\nAvisos:\n• ' + res.errors.join('\n• ') : '\n\nPronto! Veja a aba Faturas.');
         document.getElementById('clientSecret').value = '';
         document.getElementById('secretHint').textContent = '(já salvo — deixe em branco para manter)';
       }).withFailureHandler(fail).salvarConfiguracao(form());

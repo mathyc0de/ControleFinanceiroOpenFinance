@@ -14,44 +14,50 @@ pessoa faz uma cópia do modelo e usa as **próprias** credenciais da Pluggy.
 3. Menu **💸 Finanças → Configurar credenciais da Pluggy**, depois **Testar conexão** e **Salvar e sincronizar**.
    - Na primeira vez o Google mostra "app não verificado": é o script da sua própria cópia. Clique em
      **Avançado → Acessar (não seguro) → Permitir**.
-4. Digite seu salário na aba **Previsão**.
+4. Digite seu salário na aba **Faturas**.
 
 ### Abas
 
 | Aba | O que mostra |
 |---|---|
-| Previsão | Mês (o **atual** e os próximos 6), salário, liga/desliga das estimativas e as linhas da conta. No mês atual, o destaque é **"Resta no mês"**; nos próximos, **"Sobra prevista"**. A lista **Gastos do mês** traz tudo o que já está lançado (fatura que vence no mês e Pix/débitos da conta), com a caixa **É de outra pessoa?** |
-| Faturas | **Fatura atual** (vence no mês) e **próxima fatura** (aberta), lado a lado: parcelas, outras compras já lançadas, estimativa do que ainda entra, total oficial (quando fechada) e os itens de cada uma, com a caixa **É de outra pessoa?** |
+| Faturas | No topo, o **mês atual**: salário, **gastos do mês** e **"Resta no mês"**, com o detalhamento ao lado. Abaixo, a **fatura atual** (vence no mês) e a **próxima fatura** (aberta), lado a lado: parcelas, outras compras já lançadas, estimativa do que ainda entra, total oficial (quando fechada) e os itens de cada uma, com a caixa **É de outra pessoa?** |
 | Resumo | Gasto por categoria × mês anterior, maiores favorecidos, gastos × entradas em 12 meses e conferência das faturas |
-| Transações | Tudo o que foi importado. **Minha categoria** é editável e o sync nunca sobrescreve essa coluna |
+
+As transações importadas ficam na aba oculta `_transacoes`, junto com as outras abas de dados (`_contas`,
+`_faturas` e `_sync`).
 
 ### Como a conta do mês é feita
 
-Visão de caixa, ou seja, o que sai da conta no mês escolhido:
+Visão de caixa, ou seja, o que sai da conta no mês atual:
 
 1. **Fatura do cartão que vence no mês:** dividida em **parcelas** e **outras compras** já lançadas (à vista,
    estornos, encargos).
 2. **Compras que ainda vão entrar na fatura** (estimativa, por cartão): só se a fatura ainda não fechou. É a
    média das compras à vista das 3 últimas faturas fechadas × a fração do ciclo que ainda falta.
-3. **Gastos na conta já feitos** (só no mês atual): Pix e débitos do mês até hoje.
+3. **Gastos na conta já feitos:** Pix e débitos do mês até hoje.
 4. **Gastos na conta, estimativa:** a média mensal dos gastos da conta nos últimos 3 meses × a fração do mês
-   que ainda falta (o mês inteiro, num mês futuro).
+   que ainda falta.
 
-**Resta / Sobra = salário − (1 + 2 + 3 + 4).** Pagamento de fatura, Pix para você mesmo e aplicações não
+**Resta no mês = salário − (1 + 2 + 3 + 4).** Pagamento de fatura, Pix para você mesmo e aplicações não
 contam como gasto.
 
-Na lista **Gastos do mês**, a caixa **É de outra pessoa?** serve para o que alguém te reembolsa. O item sai da
-conta e dos gastos, mas continua na conferência da fatura, porque está nela de verdade:
+Nas listas das faturas, a caixa **É de outra pessoa?** serve para o que alguém te reembolsa. O item sai dos
+gastos, mas continua na conferência da fatura, porque está nela de verdade:
 
 - numa **parcela**, a caixa marca a compra inteira, com todas as parcelas, em todos os meses;
-- numa **compra à vista ou num Pix**, marca só aquele item.
+- numa **compra à vista**, marca só aquele item.
 
 As caixas funcionam **em lote**: marque quantas quiser (a linha fica riscada na hora) e depois marque
-**Aplicar marcações →**, ao lado do título da lista (na aba Faturas, no topo). Trocar o mês, o salário ou as opções, sincronizar e
-Recalcular também aplicam o que estiver pendente.
+**Aplicar marcações →**, no topo da aba. Mudar o salário, sincronizar e Recalcular também aplicam o que
+estiver pendente.
 
-A marca fica salva como **De outra pessoa** em "Minha categoria", na aba Transações. Lá também existe
-**Transferência interna**, que tira um item dos gastos.
+A marca fica salva como **De outra pessoa** na coluna "Minha categoria" da aba oculta `_transacoes`.
+
+### Atualizando de uma versão anterior
+
+Ao abrir, a planilha se atualiza sozinha: a aba **Transações** vira a aba oculta `_transacoes` (com os dados e
+as categorias), a aba **Previsão** é apagada e o salário vai para a aba **Faturas**. Marcações pendentes são
+aplicadas antes.
 
 ### Privacidade
 
@@ -75,7 +81,7 @@ npm run push        # envia src/ para os projetos em .clasp.modelo.json e .clasp
 - `src/Pluggy.js`: cliente da API (UrlFetchApp), com `/v2/transactions` por cursor e `/bills`.
 - `src/Store.js` e `src/Layout.js`: abas, formatos e intervalos nomeados. A planilha se monta sozinha no
   `onOpen`.
-- `src/Render.js`: Previsão (com a lista "Gastos do mês") e Resumo. Não acessa a rede, então roda no `onEdit`.
+- `src/Render.js`: Faturas (com o mês atual no topo) e Resumo. Não acessa a rede, então roda no `onEdit`.
 - `src/Main.js`: menu, sync, gatilhos e o diálogo de configuração (`src/Config.html`).
 - `test/gas-mock.js`: simulador dos serviços do Apps Script. Recusa métodos que não existem, para pegar erro de
   digitação antes de subir.

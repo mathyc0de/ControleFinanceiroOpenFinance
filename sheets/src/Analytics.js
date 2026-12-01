@@ -155,7 +155,7 @@ function counterpartyOf(t) {
   return desc.trim();
 }
 
-/** Transação crua da Pluggy -> registro armazenado na aba Transações. */
+/** Transação crua da Pluggy -> registro armazenado na aba de transações. */
 function normalizePluggyTx(t, account) {
   var cc = t.creditCardMetadata || {};
   return {

@@ -1,14 +1,13 @@
 /**
- * Leitura e escrita dos dados nas abas. As abas "_contas", "_faturas" e "_sync" ficam
- * ocultas; "Transações" é visível e tem colunas técnicas ocultas à direita.
+ * Leitura e escrita dos dados nas abas. As abas de dados ("_transacoes", "_contas",
+ * "_faturas" e "_sync") ficam ocultas: o usuário só vê Faturas e Resumo.
  */
 
 var SHEET = {
   START: 'Como começar',
-  FORECAST: 'Previsão',
   INVOICES: 'Faturas',
   SUMMARY: 'Resumo',
-  TX: 'Transações',
+  TX: '_transacoes',
   RECURRING: 'Recorrentes',  // aba removida; nome mantido só para limpar planilhas antigas
   ACCOUNTS: '_contas',
   BILLS: '_faturas',
@@ -18,7 +17,7 @@ var SHEET = {
 var CURRENCY_FMT = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
 var DATE_FMT = 'dd/mm/yyyy';
 
-// Colunas da aba Transações (1-based). 1–11 visíveis; 12–20 técnicas (ocultas).
+// Colunas da aba de transações (1-based). 1–11 visíveis; 12–20 técnicas (ocultas).
 var TX_HEADERS = ['Data', 'Descrição', 'Valor', 'Conta', 'Categoria', 'Minha categoria', 'Tipo',
   'Status', 'Fatura', 'Parcela', 'Favorecido',
   'id', 'accountId', 'accountType', 'amount', 'pluggyCategory', 'paymentType', 'dateIso',
@@ -151,10 +150,10 @@ function refreshKindForRows_(sh, firstRow, numRows) {
 
 /**
  * Aplica marcações "De outra pessoa" num passo só. `marks` = { itemKey: [bool, ...] }
- * (a mesma compra pode aparecer em várias listas: Previsão e Faturas). Vale o valor
+ * (a mesma compra pode aparecer nas duas faturas). Vale o valor
  * que difere do estado salvo — é o que o usuário mudou; os demais são só reflexo.
  * Numa compra parcelada a chave cobre TODAS as parcelas; senão, só a transação.
- * Desmarcar só limpa o que estava com essa categoria. Lê a aba Transações uma vez e
+ * Desmarcar só limpa o que estava com essa categoria. Lê a aba de transações uma vez e
  * grava "Minha categoria" + "Tipo" de uma vez. Devolve { changed, txs } já reclassificadas.
  */
 function applyThirdPartyMarks_(ss, marks) {

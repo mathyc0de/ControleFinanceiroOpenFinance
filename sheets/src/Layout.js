@@ -5,28 +5,34 @@
  */
 
 var NAMED = {
-  MONTH: 'PREV_MES',
-  SALARY: 'PREV_SALARIO',
-  CARD_ESTIMATE: 'PREV_ESTIMAR_CARTAO',
-  BANK_OTHER: 'PREV_OUTROS_CONTA',
-  TOTAL: 'PREV_TOTAL',
-  REMAINING: 'PREV_SOBRA',
+  SALARY: 'FAT_SALARIO',
+  TOTAL: 'FAT_GASTOS_MES',
+  REMAINING: 'FAT_RESTA',
   SUMMARY_MONTH: 'RES_MES',
 };
 
-// Previsão
-var FC = {
-  STATUS: 'A2', LINES_ROW: 10, LINES_MAX: 7, ITEM_TITLE_ROW: 19, ITEM_ROW: 21, ITEM_MAX: 400,
-  INPUT_LABELS: [['Mês'], ['Salário líquido mensal'], ['Estimar compras futuras no cartão'],
-    ['Estimar gastos futuros na conta (Pix, débito)']],
-  ITEM_HEADERS: ['Data', 'Descrição', 'Valor', 'Origem', 'Categoria', 'É de outra pessoa?', 'chave'],
-  APPLY: 'F19', APPLY_LABEL: 'E19', APPLY_IDLE: 'Aplicar marcações →', APPLY_PENDING: '⏳ Aplicar marcações →',
-};
-// Faturas: fatura atual (bloco A–G) e próxima (bloco I–O), lado a lado
+// Faturas: no topo, salário e "Resta no mês" (com o detalhamento à direita); abaixo,
+// fatura atual (bloco A–G) e próxima (bloco I–O), lado a lado.
 var FT = {
-  STATUS: 'A2', APPLY_LABEL: 'E3', APPLY: 'F3', TITLE_ROW: 5, LINES_ROW: 7, LINES_MAX: 6,
-  ITEM_TITLE_ROW: 14, ITEM_ROW: 16, ITEM_MAX: 300, BLOCKS: [1, 9],
+  STATUS: 'A2', APPLY_LABEL: 'E3', APPLY: 'F3',
+  APPLY_IDLE: 'Aplicar marcações →', APPLY_PENDING: '⏳ Aplicar marcações →',
+  MONTH_ROW: 4, MONTH_LABELS: [['Salário líquido mensal'], ['Gastos do mês'], ['Resta no mês']],
+  SALARY: 'C4', TOTAL: 'C5', REMAINING: 'C6',
+  MONTH_LINES_ROW: 4, MONTH_LINES_COL: 9, MONTH_LINES_MAX: 6,
+  TITLE_ROW: 11, LINES_ROW: 13, LINES_MAX: 6,
+  ITEM_TITLE_ROW: 20, ITEM_ROW: 22, ITEM_MAX: 300, BLOCKS: [1, 9],
   HEADERS: ['Data', 'Descrição', 'Valor', 'Parcela', 'Categoria', 'É de outra pessoa?', 'chave'],
+};
+
+/**
+ * Layouts de versões anteriores, só para migrar: a aba Previsão (removida), a aba
+ * Transações (virou "_transacoes", oculta) e a Faturas sem o bloco do salário.
+ */
+var LEGACY = {
+  FORECAST: 'Previsão', TX: 'Transações',
+  FORECAST_SALARY: 'B5', FORECAST_ITEM_ROW: 21, FORECAST_ITEM_MAX: 400,
+  INVOICES_ITEM_ROW: 16,
+  NAMED: ['PREV_MES', 'PREV_SALARIO', 'PREV_ESTIMAR_CARTAO', 'PREV_OUTROS_CONTA', 'PREV_TOTAL', 'PREV_SOBRA'],
 };
 // Resumo
 var SM = {
@@ -43,9 +49,9 @@ var COLOR = { HEADER_BG: '#f1f3f4', MUTED: '#666666', BLUE: '#257de0', ORANGE: '
 function ensureSheets(ss) {
   ss = ss || SpreadsheetApp.getActive();
   var created = [];
+  var migrated = migrateLegacy_(ss);
   var builders = [
     [SHEET.START, setupStartSheet_],
-    [SHEET.FORECAST, setupForecastSheet_],
     [SHEET.INVOICES, setupInvoicesSheet_],
     [SHEET.SUMMARY, setupSummarySheet_],
     [SHEET.TX, setupTxSheet_],
@@ -55,6 +61,7 @@ function ensureSheets(ss) {
   ];
   if (builders.every(function (b) { return ss.getSheetByName(b[0]); })) {
     repairLayout_(ss);
+    if (migrated.salary !== null) ss.getRangeByName(NAMED.SALARY).setValue(migrated.salary);
     return created;
   }
 
@@ -74,28 +81,69 @@ function ensureSheets(ss) {
     if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
   if (created.length < builders.length) repairLayout_(ss);  // planilha existente ganhou aba nova
+  if (migrated.salary !== null) ss.getRangeByName(NAMED.SALARY).setValue(migrated.salary);
   return created;
+}
+
+function setNamed_(ss, name, range) {
+  if (ss.getRangeByName(name)) ss.removeNamedRange(name);
+  ss.setNamedRange(name, range);
+}
+
+/**
+ * Migra planilhas de versões anteriores (idempotente):
+ * - "Transações" vira "_transacoes", oculta (dados e "Minha categoria" ficam);
+ * - a Previsão é apagada, levando o salário para a Faturas;
+ * - a Faturas sem o bloco do salário é refeita.
+ * Marcações pendentes das listas antigas são aplicadas antes de apagar.
+ * Devolve { salary } (null se não havia salário para levar).
+ */
+function migrateLegacy_(ss) {
+  var out = { salary: null };
+  var oldTx = ss.getSheetByName(LEGACY.TX);
+  if (oldTx && !ss.getSheetByName(SHEET.TX)) {
+    var f = oldTx.getFilter();
+    if (f) f.remove();
+    oldTx.setName(SHEET.TX);
+    oldTx.hideSheet();
+  }
+  var fc = ss.getSheetByName(LEGACY.FORECAST);
+  var inv = ss.getSheetByName(SHEET.INVOICES);
+  var oldInv = inv && inv.getRange(FT.MONTH_ROW, 1).getValue() !== FT.MONTH_LABELS[0][0];
+  if (!fc && !oldInv) return out;
+
+  var marks = {};
+  var add = function (rows) {
+    rows.forEach(function (v) {
+      if (v[1]) (marks[String(v[1])] = marks[String(v[1])] || []).push(v[0] === true);
+    });
+  };
+  if (fc) add(fc.getRange(LEGACY.FORECAST_ITEM_ROW, 6, LEGACY.FORECAST_ITEM_MAX, 2).getValues());
+  if (oldInv) {
+    FT.BLOCKS.forEach(function (c0) {
+      add(inv.getRange(LEGACY.INVOICES_ITEM_ROW, c0 + 5, FT.ITEM_MAX, 2).getValues());
+    });
+  }
+  if (Object.keys(marks).length && ss.getSheetByName(SHEET.TX)) applyThirdPartyMarks_(ss, marks);
+
+  if (fc) {
+    var salary = Number(fc.getRange(LEGACY.FORECAST_SALARY).getValue());
+    if (salary > 0) out.salary = salary;
+    LEGACY.NAMED.forEach(function (n) { if (ss.getRangeByName(n)) ss.removeNamedRange(n); });
+    ss.deleteSheet(fc);
+  }
+  if (oldInv) {
+    if (out.salary === null && ss.getRangeByName(NAMED.SALARY)) {
+      var s = Number(ss.getRangeByName(NAMED.SALARY).getValue());
+      if (s > 0) out.salary = s;
+    }
+    ss.deleteSheet(inv);
+  }
+  return out;
 }
 
 function linkText_(text, url) {
   return SpreadsheetApp.newRichTextValue().setText(text).setLinkUrl(url).build();
-}
-
-/**
- * Previsão: sobra verde/vermelha (comparação numérica) e itens de outras pessoas
- * riscados. Fórmulas sem separador de argumentos: funcionam em qualquer localidade.
- */
-function forecastRules_(sh) {
-  var cell = sh.getRange('E4');
-  return [
-    SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0)
-      .setBackground('#fde8e8').setRanges([cell]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(0)
-      .setBackground('#e6f4ea').setRanges([cell]).build(),
-    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$F' + FC.ITEM_ROW)
-      .setFontColor('#9aa0a6').setStrikethrough(true)
-      .setRanges([sh.getRange(FC.ITEM_ROW, 1, FC.ITEM_MAX, 5)]).build(),
-  ];
 }
 
 function txRules_(sh) {
@@ -110,54 +158,12 @@ function txRules_(sh) {
   ];
 }
 
-/** Lista "Gastos do mês" na Previsão (título, cabeçalho, formatos, coluna de chave oculta). */
-function setupItemsSection_(sh) {
-  sh.getRange(FC.ITEM_TITLE_ROW, 1).setValue('Gastos do mês').setFontSize(13).setFontWeight('bold');
-  header_(sh.getRange(FC.ITEM_ROW - 1, 1, 1, FC.ITEM_HEADERS.length).setValues([FC.ITEM_HEADERS]));
-  sh.getRange(FC.ITEM_ROW - 1, 6).setNote('Marque o que é de outra pessoa que te reembolsa: sai da previsão e ' +
-    'dos gastos. Numa parcela, vale para a compra inteira (todas as parcelas); fica como "De outra pessoa" ' +
-    'em Minha categoria, na aba Transações.');
-  setupApplyButton_(sh);
-  sh.getRange(FC.ITEM_ROW, 1, FC.ITEM_MAX, 1).setNumberFormat(DATE_FMT);
-  sh.getRange(FC.ITEM_ROW, 3, FC.ITEM_MAX, 1).setNumberFormat(CURRENCY_FMT);
-  sh.getRange(FC.ITEM_ROW, 4, FC.ITEM_MAX, 1).setNumberFormat('@');
-  sh.setColumnWidth(6, 150);
-  sh.hideColumns(7);
-}
-
-/** Caixa "Aplicar marcações": as caixas da lista são marcadas em lote e aplicadas aqui. */
-function setupApplyButton_(sh) {
-  sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_IDLE).setHorizontalAlignment('right').setFontWeight('bold')
-    .setNote('Marque quantas caixas quiser na lista e depois marque esta para aplicar tudo de uma vez. ' +
-      'Mudar o mês, o salário ou as opções também aplica o que estiver pendente.');
-  sh.getRange(FC.APPLY).insertCheckboxes().setValue(false);
-}
-
 /**
  * Conserta planilhas montadas por versões anteriores (idempotente e barato):
- * fórmulas que dependiam da localidade, colunas novas, a lista "Gastos do mês",
- * a aba Recorrentes (removida) e o guia desatualizado.
+ * colunas novas, a aba de transações visível, a aba Recorrentes (removida) e o
+ * guia desatualizado.
  */
 function repairLayout_(ss) {
-  var fc = ss.getSheetByName(SHEET.FORECAST);
-  if (fc) {
-    if (fc.getRange('E4').getFormula()) fc.getRange('E4').clearContent();
-    if (!ss.getRangeByName(NAMED.REMAINING)) ss.setNamedRange(NAMED.REMAINING, fc.getRange('E4'));
-    fc.getRange('A4:A7').setValues(FC.INPUT_LABELS);
-    var header = fc.getRange(FC.ITEM_ROW - 1, 1, 1, FC.ITEM_HEADERS.length).getValues()[0];
-    if (header.join('|') !== FC.ITEM_HEADERS.join('|')) {
-      // layout antigo: lista de parcelas começava 1 linha acima
-      fc.getRange(FC.LINES_ROW, 1, FC.ITEM_ROW + FC.ITEM_MAX - FC.LINES_ROW, 7).clearContent();
-      fc.getRange(FC.LINES_ROW, 6, FC.ITEM_ROW + FC.ITEM_MAX - FC.LINES_ROW, 1).removeCheckboxes();
-      fc.getRange(FC.LINES_ROW, 1, FC.ITEM_ROW - FC.LINES_ROW, 7).setBackground(null).setFontWeight('normal')
-        .setFontSize(10);
-      header_(fc.getRange(FC.LINES_ROW - 1, 1, 1, 4));
-      fc.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
-      setupItemsSection_(fc);
-    }
-    if (fc.getRange(FC.APPLY_LABEL).getValue() === '') setupApplyButton_(fc);
-    fc.setConditionalFormatRules(forecastRules_(fc));
-  }
   var tx = ss.getSheetByName(SHEET.TX);
   if (tx) {
     if (tx.getRange(1, TX_NCOLS).getValue() !== TX_HEADERS[TX_NCOLS - 1]) {
@@ -165,6 +171,7 @@ function repairLayout_(ss) {
       tx.hideColumns(TX_VISIBLE + 1, TX_NCOLS - TX_VISIBLE);
     }
     tx.setConditionalFormatRules(txRules_(tx));
+    if (!tx.isSheetHidden()) tx.hideSheet();
   }
   var rec = ss.getSheetByName(SHEET.RECURRING);
   if (rec && rec.getRange('A1').getValue() === OLD_RECURRING_TITLE) ss.deleteSheet(rec);
@@ -197,8 +204,9 @@ function setupHiddenSheet_(ss, sh) {
 function guideLines_() {
   return [
     ['💸 Controle Financeiro Open Finance', 'title'],
-    ['Quanto você já gastou no mês, quanto ainda vai sair e quanto sobra do salário — no mês atual e nos ' +
-      'próximos —, com dados importados automaticamente das suas contas e cartões via Open Finance (Pluggy).', 'muted'],
+    ['Quanto você já gastou no mês, quanto ainda vai sair e quanto sobra do salário, com as faturas do ' +
+      'cartão lado a lado e dados importados automaticamente das suas contas e cartões via Open Finance (Pluggy).',
+      'muted'],
     ['', ''],
     ['1. Conecte seus bancos no Meu Pluggy (gratuito para uso pessoal)', 'h'],
     ['Abra meu.pluggy.ai, crie sua conta e conecte suas contas e cartões (consentimento do Open Finance).',
@@ -216,21 +224,16 @@ function guideLines_() {
       'roda na sua conta Google e só se comunica com api.pluggy.ai.', ''],
     ['Cole o Client ID, o Client Secret e os Item IDs → Testar conexão → Salvar e sincronizar.', ''],
     ['5. Informe seu salário', 'h'],
-    ['Na aba Previsão, digite seu salário líquido mensal. Pronto: veja quanto resta no mês atual e a sobra ' +
-      'prevista dos próximos meses.', ''],
+    ['Na aba Faturas, digite seu salário líquido mensal. Pronto: veja quanto resta no mês atual.', ''],
     ['', ''],
     ['Como funciona', 'h'],
-    ['• Previsão de um mês = fatura do cartão que vence nele (parcelas + outras compras já lançadas) + ' +
+    ['• Gastos do mês = fatura do cartão que vence no mês (parcelas + outras compras já lançadas) + ' +
       'estimativa das compras que ainda vão entrar na fatura + Pix/débitos já feitos na conta + estimativa ' +
-      'do que ainda vai sair da conta (média dos últimos 3 meses).', ''],
-    ['• "Gastos do mês", na Previsão, lista tudo o que já está lançado no mês escolhido. Marque "É de outra ' +
-      'pessoa?" no que alguém te reembolsa: sai da previsão e dos gastos (numa parcela, vale para a compra ' +
-      'inteira).', ''],
-    ['• A aba Faturas mostra a fatura atual e a próxima lado a lado, com os itens de cada uma e as mesmas caixas ' +
-      '(marque várias e depois "Aplicar marcações").', ''],
+      'do que ainda vai sair da conta (média dos últimos 3 meses). Resta no mês = salário − gastos do mês.', ''],
+    ['• A aba Faturas mostra a fatura atual e a próxima lado a lado, com os itens de cada uma. Marque ' +
+      '"É de outra pessoa?" no que alguém te reembolsa (numa parcela, vale para a compra inteira); marque ' +
+      'várias e depois "Aplicar marcações".', ''],
     ['• Pagamento de fatura, Pix para você mesmo e aplicações não contam como gasto (evita dupla contagem).', ''],
-    ['• Em Transações, a coluna "Minha categoria" corrige a categoria e nunca é sobrescrita. ' +
-      '"Transferência interna" tira algo dos gastos; "De outra pessoa" marca o que alguém te reembolsa.', ''],
     ['• A planilha atualiza sozinha 2x por dia (menu → Ativar atualização automática). O Meu Pluggy ' +
       'atualiza os dados dos bancos 1x por dia.', ''],
     ['', ''],
@@ -260,48 +263,27 @@ function setupStartSheet_(ss, sh) {
   sh.setHiddenGridlines(true);
 }
 
-function setupForecastSheet_(ss, sh) {
-  sh.setHiddenGridlines(true);
-  [330, 140, 130, 470, 150].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
-  title_(sh, 'A1', '💸 Previsão do mês');
-  sh.getRange(FC.STATUS).setFontColor(COLOR.MUTED).setFontStyle('italic');
-
-  sh.getRange('A4:A7').setValues(FC.INPUT_LABELS).setFontWeight('bold');
-  sh.getRange('B4').setNumberFormat('@').setBackground('#fff8e1');
-  sh.getRange('B5').setNumberFormat(CURRENCY_FMT).setBackground('#fff8e1')
-    .setNote('Digite seu salário líquido (o que cai na conta).');
-  sh.getRange('B6:B7').insertCheckboxes().setValue(true);
-  ss.setNamedRange(NAMED.MONTH, sh.getRange('B4'));
-  ss.setNamedRange(NAMED.SALARY, sh.getRange('B5'));
-  ss.setNamedRange(NAMED.CARD_ESTIMATE, sh.getRange('B6'));
-  ss.setNamedRange(NAMED.BANK_OTHER, sh.getRange('B7'));
-
-  sh.getRange('D4:D5').setValues([['Sobra prevista'], ['Gastos previstos']])
-    .setHorizontalAlignment('right').setFontWeight('bold');
-  // Sobra é escrita pelo script (renderForecast_): fórmulas dependem da localidade
-  // da planilha (vírgula × ponto e vírgula) e quebrariam em cópias pt_BR/en_US.
-  sh.getRange('E4').setNumberFormat(CURRENCY_FMT).setFontSize(16).setFontWeight('bold');
-  sh.getRange('E5').setNumberFormat(CURRENCY_FMT).setFontSize(12).setFontWeight('bold');
-  ss.setNamedRange(NAMED.REMAINING, sh.getRange('E4'));
-  ss.setNamedRange(NAMED.TOTAL, sh.getRange('E5'));
-  sh.setConditionalFormatRules(forecastRules_(sh));
-
-  header_(sh.getRange(FC.LINES_ROW - 1, 1, 1, 4).setValues([['Item', 'Valor', 'Tipo', 'Como foi calculado']]));
-  sh.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
-  sh.getRange(FC.LINES_ROW, 4, FC.LINES_MAX, 1).setWrap(true);
-
-  setupItemsSection_(sh);
-  sh.setFrozenRows(2);
-}
-
 function setupInvoicesSheet_(ss, sh) {
   sh.setHiddenGridlines(true);
-  title_(sh, 'A1', '💳 Faturas do cartão');
+  title_(sh, 'A1', '💳 Mês atual e faturas');
   sh.getRange(FT.STATUS).setFontColor(COLOR.MUTED).setFontStyle('italic');
-  sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_IDLE).setHorizontalAlignment('right').setFontWeight('bold')
-    .setNote('Marque quantas caixas quiser nas listas e depois marque esta para aplicar tudo de uma vez.');
+  sh.getRange(FT.APPLY_LABEL).setValue(FT.APPLY_IDLE).setHorizontalAlignment('right').setFontWeight('bold')
+    .setNote('Marque quantas caixas quiser nas listas e depois marque esta para aplicar tudo de uma vez. ' +
+      'Mudar o salário também aplica o que estiver pendente.');
   sh.getRange(FT.APPLY).insertCheckboxes().setValue(false);
   sh.setColumnWidth(8, 30);
+
+  // salário e "Resta no mês" (valores escritos pelo script: fórmulas dependeriam da localidade)
+  sh.getRange(FT.MONTH_ROW, 1, 3, 1).setValues(FT.MONTH_LABELS).setFontWeight('bold');
+  sh.getRange(FT.SALARY).setNumberFormat(CURRENCY_FMT).setBackground('#fff8e1')
+    .setNote('Digite seu salário líquido (o que cai na conta).');
+  sh.getRange(FT.TOTAL).setNumberFormat(CURRENCY_FMT).setFontWeight('bold');
+  sh.getRange(FT.REMAINING).setNumberFormat(CURRENCY_FMT).setFontSize(16).setFontWeight('bold');
+  setNamed_(ss, NAMED.SALARY, sh.getRange(FT.SALARY));
+  setNamed_(ss, NAMED.TOTAL, sh.getRange(FT.TOTAL));
+  setNamed_(ss, NAMED.REMAINING, sh.getRange(FT.REMAINING));
+  sh.getRange(FT.MONTH_LINES_ROW, FT.MONTH_LINES_COL + 2, FT.MONTH_LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
+
   FT.BLOCKS.forEach(function (c0) {
     [90, 260, 110, 70, 140, 130].forEach(function (w, i) { sh.setColumnWidth(c0 + i, w); });
     sh.getRange(FT.TITLE_ROW, c0).setFontSize(13).setFontWeight('bold');
@@ -313,12 +295,18 @@ function setupInvoicesSheet_(ss, sh) {
     sh.getRange(FT.ITEM_ROW, c0 + 3, FT.ITEM_MAX, 1).setNumberFormat('@');
     sh.hideColumns(c0 + 6);
   });
-  sh.setConditionalFormatRules(FT.BLOCKS.map(function (c0) {
+  var remaining = sh.getRange(FT.REMAINING);
+  sh.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenNumberLessThan(0)
+      .setBackground('#fde8e8').setRanges([remaining]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenNumberGreaterThanOrEqualTo(0)
+      .setBackground('#e6f4ea').setRanges([remaining]).build(),
+  ].concat(FT.BLOCKS.map(function (c0) {
     var col = String.fromCharCode(64 + c0 + 5);  // coluna da caixa (F ou N)
     return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + col + FT.ITEM_ROW)
       .setFontColor('#9aa0a6').setStrikethrough(true)
       .setRanges([sh.getRange(FT.ITEM_ROW, c0, FT.ITEM_MAX, 5)]).build();
-  }));
+  })));
   sh.setFrozenRows(3);
 }
 
@@ -363,4 +351,5 @@ function setupTxSheet_(ss, sh) {
   sh.getRange(1, 3).setNote('Saída negativa, entrada positiva.');
   sh.getRange(1, 9).setNote('Mês de vencimento da fatura do cartão em que a transação entra.');
   sh.setConditionalFormatRules(txRules_(sh));
+  sh.hideSheet();
 }
