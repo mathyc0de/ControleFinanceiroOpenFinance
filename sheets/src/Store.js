@@ -6,6 +6,7 @@
 var SHEET = {
   START: 'Como começar',
   FORECAST: 'Previsão',
+  INVOICES: 'Faturas',
   SUMMARY: 'Resumo',
   TX: 'Transações',
   RECURRING: 'Recorrentes',  // aba removida; nome mantido só para limpar planilhas antigas
@@ -149,27 +150,42 @@ function refreshKindForRows_(sh, firstRow, numRows) {
 }
 
 /**
- * Aplica marcações "De outra pessoa" num passo só: `marks` = { itemKey: true|false }.
+ * Aplica marcações "De outra pessoa" num passo só. `marks` = { itemKey: [bool, ...] }
+ * (a mesma compra pode aparecer em várias listas: Previsão e Faturas). Vale o valor
+ * que difere do estado salvo — é o que o usuário mudou; os demais são só reflexo.
  * Numa compra parcelada a chave cobre TODAS as parcelas; senão, só a transação.
- * Desmarcar só limpa o que estava com essa categoria (não apaga outras escolhas).
- * Lê a aba Transações uma vez e grava "Minha categoria" + "Tipo" de uma vez.
- * Devolve { changed, txs } — txs já reclassificadas, para renderizar sem reler.
+ * Desmarcar só limpa o que estava com essa categoria. Lê a aba Transações uma vez e
+ * grava "Minha categoria" + "Tipo" de uma vez. Devolve { changed, txs } já reclassificadas.
  */
 function applyThirdPartyMarks_(ss, marks) {
   var sh = sheet_(ss, SHEET.TX);
   var last = sh.getLastRow();
   if (last < 2) return { changed: 0, txs: [] };
   var values = sh.getRange(2, 1, last - 1, TX_NCOLS).getValues();
+  var parsed = values.map(function (row) { return row[11] && row[17] ? rowToTx_(row) : null; });
+  var stored = {};
+  parsed.forEach(function (tx) {
+    if (!tx) return;
+    var k = itemKey(tx);
+    if (marks[k] && stored[k] === undefined) stored[k] = tx.userCategory === THIRD_PARTY_USER_CATEGORY;
+  });
+  var desired = {};
+  Object.keys(marks).forEach(function (k) {
+    if (stored[k] === undefined) return;
+    var vals = [].concat(marks[k]);
+    var change = vals.filter(function (v) { return v !== stored[k]; });
+    desired[k] = change.length ? change[0] : stored[k];
+  });
   var changed = 0;
   var txs = [];
-  var out = values.map(function (row) {
+  var out = values.map(function (row, i) {
     var cur = String(row[TX_COL.USER_CATEGORY - 1] || '');
-    if (!row[11] || !row[17]) return [cur, row[TX_COL.KIND - 1]];
-    var tx = rowToTx_(row);
-    var mark = marks[itemKey(tx)];
+    var tx = parsed[i];
+    if (!tx) return [cur, row[TX_COL.KIND - 1]];
+    var want = desired[itemKey(tx)];
     var next = cur;
-    if (mark === true) next = THIRD_PARTY_USER_CATEGORY;
-    else if (mark === false && cur === THIRD_PARTY_USER_CATEGORY) next = '';
+    if (want === true) next = THIRD_PARTY_USER_CATEGORY;
+    else if (want === false && cur === THIRD_PARTY_USER_CATEGORY) next = '';
     if (next !== cur) changed++;
     tx.userCategory = next;
     var c = classifyTx(tx);

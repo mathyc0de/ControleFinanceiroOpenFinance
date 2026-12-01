@@ -15,6 +15,7 @@ function renderAll(ss, data) {
   data = data || loadData_(ss);
   var today = todayLocal();
   renderForecast_(ss, data, today);
+  renderInvoices_(ss, data, today);
   renderSummary_(ss, data, today);
 }
 
@@ -115,6 +116,52 @@ function renderForecast_(ss, data, today) {
     sh.getRange(FC.ITEM_ROW, 1, items.length, FC.ITEM_HEADERS.length).setValues(items);
   }
   return fc;
+}
+
+// ------------------------------------------------------------------ Faturas
+
+function shortDate_(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
+
+function renderInvoices_(ss, data, today) {
+  var sh = ss.getSheetByName(SHEET.INVOICES);
+  if (!sh) return;
+  sh.getRange(FT.STATUS).setValue(statusLine_(ss));
+  sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_IDLE);
+  sh.getRange(FT.APPLY).setValue(false);
+  var cur = monthOf(today);
+  [[cur, 'Fatura atual'], [monthAdd(cur, 1), 'Próxima fatura']].forEach(function (b, i) {
+    var c0 = FT.BLOCKS[i];
+    sh.getRange(FT.LINES_ROW, c0, FT.LINES_MAX, 3).clearContent().setFontWeight('normal');
+    sh.getRange(FT.ITEM_ROW, c0, FT.ITEM_MAX, FT.HEADERS.length).clearContent();
+    sh.getRange(FT.ITEM_ROW, c0 + 5, FT.ITEM_MAX, 1).removeCheckboxes();
+    var bv = billView(data.txs, data.bills, b[0], today);
+    sh.getRange(FT.TITLE_ROW, c0).setValue(b[1] + ' — vence em ' + monthLabel(b[0]) +
+      (bv.closed ? ' (fechada em ' + shortDate_(bv.closeDate) + ')' :
+        bv.closeDate ? ' (aberta, fecha em ' + shortDate_(bv.closeDate) + ')' : ''));
+    var lines = [
+      ['Parcelas', bv.installmentsTotal],
+      ['Outras compras já lançadas', bv.othersTotal],
+    ];
+    if (!bv.closed) lines.push(['Compras que ainda vão entrar (estimativa)', bv.estimate]);
+    lines.push([bv.closed ? 'Total' : 'Total previsto', bv.total]);
+    if (bv.officialTotal !== null) lines.push(['Total oficial da fatura (banco)', bv.officialTotal]);
+    if (bv.thirdPartyTotal) lines.push(['De outras pessoas (fora do total)', bv.thirdPartyTotal]);
+    sh.getRange(FT.LINES_ROW, c0, lines.length, 3).setValues(lines.map(function (l) { return [l[0], '', l[1]]; }));
+    var totalRow = FT.LINES_ROW + lines.findIndex(function (l) { return /^Total( previsto)?$/.test(l[0]); });
+    sh.getRange(totalRow, c0, 1, 3).setFontWeight('bold');
+    sh.getRange(FT.ITEM_TITLE_ROW, c0).setValue('Itens: ' + brl(bv.itemsTotal) + ' (' + bv.itemsCount +
+      (bv.itemsCount === 1 ? ' item' : ' itens') + ')' +
+      (bv.thirdPartyTotal ? ' · ' + brl(bv.thirdPartyTotal) + ' de outras pessoas' : ''));
+    var items = bv.items.slice(0, FT.ITEM_MAX).map(function (t) {
+      return [localDateCell_(t.localDate), t.description, t.value,
+        t.installmentNumber ? t.installmentNumber + '/' + t.totalInstallments : '',
+        categoryPt(t.pluggyCategory), t.thirdParty, t.key];
+    });
+    if (items.length) {
+      sh.getRange(FT.ITEM_ROW, c0 + 5, items.length, 1).insertCheckboxes();
+      sh.getRange(FT.ITEM_ROW, c0, items.length, FT.HEADERS.length).setValues(items);
+    }
+  });
 }
 
 // ------------------------------------------------------------------ Resumo

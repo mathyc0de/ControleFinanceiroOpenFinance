@@ -28,7 +28,7 @@ function onOpen() {
     var created = ensureSheets(ss);
     if (created.length) {
       renderAll(ss);
-      ss.setActiveSheet(ss.getSheetByName(SHEET.START));
+      if (created.indexOf(SHEET.START) >= 0) ss.setActiveSheet(ss.getSheetByName(SHEET.START));
     }
   } catch (err) {
     console.warn('onOpen: ' + err);
@@ -53,6 +53,14 @@ function onEdit(e) {
         // marcação em lote: só sinaliza (a linha já fica riscada pela formatação condicional)
         sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_PENDING);
       }
+    } else if (name === SHEET.INVOICES) {
+      if (touches_(r, sh.getRange(FT.APPLY))) {
+        if (sh.getRange(FT.APPLY).getValue() === true) applyMarksAndRender_(ss);
+      } else if (r.getLastRow() >= FT.ITEM_ROW && FT.BLOCKS.some(function (c0) {
+        return r.getColumn() <= c0 + 5 && r.getLastColumn() >= c0 + 5;
+      })) {
+        sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_PENDING);
+      }
     } else if (name === SHEET.SUMMARY) {
       if (touches_(r, ss.getRangeByName(NAMED.SUMMARY_MONTH))) renderSummary_(ss, loadData_(ss), todayLocal());
     } else if (name === SHEET.TX) {
@@ -63,6 +71,7 @@ function onEdit(e) {
         var data = loadData_(ss);
         var today = todayLocal();
         renderForecast_(ss, data, today);
+        renderInvoices_(ss, data, today);
         renderSummary_(ss, data, today);
       }
     }
@@ -72,14 +81,20 @@ function onEdit(e) {
   }
 }
 
-/** Marcações "É de outra pessoa?" da lista da Previsão: { itemKey: true|false }. */
+/** Marcações "É de outra pessoa?" das listas (Previsão e Faturas): { itemKey: [bool, ...] }. */
 function readListMarks_(ss) {
-  var sh = ss.getSheetByName(SHEET.FORECAST);
   var marks = {};
-  if (!sh) return marks;
-  sh.getRange(FC.ITEM_ROW, 6, FC.ITEM_MAX, 2).getValues().forEach(function (v) {
-    if (v[1]) marks[String(v[1])] = v[0] === true;
-  });
+  var add = function (rows) {
+    rows.forEach(function (v) {
+      if (v[1]) (marks[String(v[1])] = marks[String(v[1])] || []).push(v[0] === true);
+    });
+  };
+  var fc = ss.getSheetByName(SHEET.FORECAST);
+  if (fc) add(fc.getRange(FC.ITEM_ROW, 6, FC.ITEM_MAX, 2).getValues());
+  var inv = ss.getSheetByName(SHEET.INVOICES);
+  if (inv) {
+    FT.BLOCKS.forEach(function (c0) { add(inv.getRange(FT.ITEM_ROW, c0 + 5, FT.ITEM_MAX, 2).getValues()); });
+  }
   return marks;
 }
 
@@ -92,6 +107,7 @@ function applyMarksAndRender_(ss) {
   var res = applyThirdPartyMarks_(ss, readListMarks_(ss));
   var data = { txs: res.txs, bills: readBills_(ss) };
   renderForecast_(ss, data, today);
+  renderInvoices_(ss, data, today);
   if (res.changed) renderSummary_(ss, data, today);
   return res.changed;
 }

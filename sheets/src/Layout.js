@@ -22,6 +22,12 @@ var FC = {
   ITEM_HEADERS: ['Data', 'Descrição', 'Valor', 'Origem', 'Categoria', 'É de outra pessoa?', 'chave'],
   APPLY: 'F19', APPLY_LABEL: 'E19', APPLY_IDLE: 'Aplicar marcações →', APPLY_PENDING: '⏳ Aplicar marcações →',
 };
+// Faturas: fatura atual (bloco A–G) e próxima (bloco I–O), lado a lado
+var FT = {
+  STATUS: 'A2', APPLY_LABEL: 'E3', APPLY: 'F3', TITLE_ROW: 5, LINES_ROW: 7, LINES_MAX: 6,
+  ITEM_TITLE_ROW: 14, ITEM_ROW: 16, ITEM_MAX: 300, BLOCKS: [1, 9],
+  HEADERS: ['Data', 'Descrição', 'Valor', 'Parcela', 'Categoria', 'É de outra pessoa?', 'chave'],
+};
 // Resumo
 var SM = {
   STATUS: 'A2', KPI_ROW: 4, CAT_TITLE: 8, CAT_ROW: 10, CAT_MAX: 30,
@@ -40,6 +46,7 @@ function ensureSheets(ss) {
   var builders = [
     [SHEET.START, setupStartSheet_],
     [SHEET.FORECAST, setupForecastSheet_],
+    [SHEET.INVOICES, setupInvoicesSheet_],
     [SHEET.SUMMARY, setupSummarySheet_],
     [SHEET.TX, setupTxSheet_],
     [SHEET.ACCOUNTS, setupHiddenSheet_],
@@ -66,6 +73,7 @@ function ensureSheets(ss) {
     var sh = ss.getSheetByName(name);
     if (sh && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
+  if (created.length < builders.length) repairLayout_(ss);  // planilha existente ganhou aba nova
   return created;
 }
 
@@ -218,6 +226,8 @@ function guideLines_() {
     ['• "Gastos do mês", na Previsão, lista tudo o que já está lançado no mês escolhido. Marque "É de outra ' +
       'pessoa?" no que alguém te reembolsa: sai da previsão e dos gastos (numa parcela, vale para a compra ' +
       'inteira).', ''],
+    ['• A aba Faturas mostra a fatura atual e a próxima lado a lado, com os itens de cada uma e as mesmas caixas ' +
+      '(marque várias e depois "Aplicar marcações").', ''],
     ['• Pagamento de fatura, Pix para você mesmo e aplicações não contam como gasto (evita dupla contagem).', ''],
     ['• Em Transações, a coluna "Minha categoria" corrige a categoria e nunca é sobrescrita. ' +
       '"Transferência interna" tira algo dos gastos; "De outra pessoa" marca o que alguém te reembolsa.', ''],
@@ -282,6 +292,34 @@ function setupForecastSheet_(ss, sh) {
 
   setupItemsSection_(sh);
   sh.setFrozenRows(2);
+}
+
+function setupInvoicesSheet_(ss, sh) {
+  sh.setHiddenGridlines(true);
+  title_(sh, 'A1', '💳 Faturas do cartão');
+  sh.getRange(FT.STATUS).setFontColor(COLOR.MUTED).setFontStyle('italic');
+  sh.getRange(FT.APPLY_LABEL).setValue(FC.APPLY_IDLE).setHorizontalAlignment('right').setFontWeight('bold')
+    .setNote('Marque quantas caixas quiser nas listas e depois marque esta para aplicar tudo de uma vez.');
+  sh.getRange(FT.APPLY).insertCheckboxes().setValue(false);
+  sh.setColumnWidth(8, 30);
+  FT.BLOCKS.forEach(function (c0) {
+    [90, 260, 110, 70, 140, 130].forEach(function (w, i) { sh.setColumnWidth(c0 + i, w); });
+    sh.getRange(FT.TITLE_ROW, c0).setFontSize(13).setFontWeight('bold');
+    sh.getRange(FT.LINES_ROW, c0 + 2, FT.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
+    sh.getRange(FT.ITEM_TITLE_ROW, c0).setFontWeight('bold');
+    header_(sh.getRange(FT.ITEM_ROW - 1, c0, 1, FT.HEADERS.length).setValues([FT.HEADERS]));
+    sh.getRange(FT.ITEM_ROW, c0, FT.ITEM_MAX, 1).setNumberFormat(DATE_FMT);
+    sh.getRange(FT.ITEM_ROW, c0 + 2, FT.ITEM_MAX, 1).setNumberFormat(CURRENCY_FMT);
+    sh.getRange(FT.ITEM_ROW, c0 + 3, FT.ITEM_MAX, 1).setNumberFormat('@');
+    sh.hideColumns(c0 + 6);
+  });
+  sh.setConditionalFormatRules(FT.BLOCKS.map(function (c0) {
+    var col = String.fromCharCode(64 + c0 + 5);  // coluna da caixa (F ou N)
+    return SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + col + FT.ITEM_ROW)
+      .setFontColor('#9aa0a6').setStrikethrough(true)
+      .setRanges([sh.getRange(FT.ITEM_ROW, c0, FT.ITEM_MAX, 5)]).build();
+  }));
+  sh.setFrozenRows(3);
 }
 
 function setupSummarySheet_(ss, sh) {

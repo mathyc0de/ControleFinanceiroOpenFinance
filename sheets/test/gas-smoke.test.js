@@ -80,7 +80,7 @@ const applyMarks = (env) => userEdit(env, 'Previsão', 'F19', true);
 test('planilha nova se monta sozinha no onOpen', () => {
   const env = setup();
   const names = env.ss.getSheets().map((s) => s.name);
-  assert.deepEqual(names, ['Como começar', 'Previsão', 'Resumo', 'Transações', '_contas', '_faturas', '_sync']);
+  assert.deepEqual(names, ['Como começar', 'Previsão', 'Faturas', 'Resumo', 'Transações', '_contas', '_faturas', '_sync']);
   assert.ok(['_contas', '_faturas', '_sync'].every((n) => sheet(env, n).hidden));
   assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'nov/2026'); // mês atual é o padrão
   assert.match(String(sheet(env, 'Previsão').getRange('A10').getValue()), /Configurar credenciais/);
@@ -92,7 +92,7 @@ test('planilha nova se monta sozinha no onOpen', () => {
   assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
   // abrir de novo não recria nada
   env.ctx.onOpen();
-  assert.equal(env.ss.getSheets().length, 7);
+  assert.equal(env.ss.getSheets().length, 8);
 });
 
 test('sobra = salário − previsão e reage ao salário', () => {
@@ -298,6 +298,59 @@ test('marcação pendente não se perde ao trocar o mês nem ao sincronizar', ()
   userEdit(env, 'Previsão', `F${itemRow(env, 'TV 3/10')}`, false);
   env.ctx.sincronizarAgora(); // sync também aplica
   assert.ok(txRows(env).filter((r) => /^TV/.test(r[1])).every((r) => r[5] === ''));
+});
+
+const block = (env, c0) => {
+  const sh = sheet(env, 'Faturas');
+  const lines = Object.fromEntries(sh.getRange(7, c0, 6, 3).getValues().filter((r) => r[0]).map((r) => [r[0], r[2]]));
+  const items = sh.getRange(16, c0, 30, 7).getValues().filter((r) => r[1]);
+  return { title: sh.getRange(5, c0).getValue(), lines, items, itemsTitle: sh.getRange(14, c0).getValue() };
+};
+const COL = { 1: 'F', 9: 'N' };
+const invRow = (env, c0, desc) => 16 + block(env, c0).items.findIndex((r) => r[1] === desc);
+
+test('aba Faturas: fatura atual (fechada) e próxima (aberta) lado a lado', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  const atual = block(env, 1);
+  assert.equal(atual.title, 'Fatura atual — vence em nov/2026 (fechada em 01/11)');
+  assert.deepEqual(atual.lines, { 'Parcelas': 0, 'Outras compras já lançadas': 900, 'Total': 900,
+    'Total oficial da fatura (banco)': 1000 });
+  assert.deepEqual(atual.items.map((r) => [r[1], r[2]]), [['Compra', 900]]);
+  const prox = block(env, 9);
+  assert.equal(prox.title, 'Próxima fatura — vence em dez/2026 (aberta, fecha em 01/12)');
+  assert.deepEqual(prox.lines, { 'Parcelas': 160, 'Outras compras já lançadas': 345,
+    'Compras que ainda vão entrar (estimativa)': 330, 'Total previsto': 835 });
+  assert.deepEqual(prox.items.map((r) => [r[1], r[3], r[5]]),
+    [['Sofá 1/3', '1/3', false], ['TV 2/10', '2/10', false], ['Compra pendente', '', false], ['Compra', '', false]]);
+  assert.match(prox.itemsTitle, /^Itens: R\$ 505,00 \(4 itens\)$/);
+});
+
+test('Faturas: marcação em lote também vale na Previsão (e a caixa mudada vence a desatualizada)', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  userEdit(env, 'Previsão', 'B4', 'dez/2026'); // Previsão também lista a TV (desmarcada)
+  const total0 = total(env);
+  userEdit(env, 'Faturas', `N${invRow(env, 9, 'TV 2/10')}`, true);
+  assert.equal(sheet(env, 'Faturas').getRange('E3').getValue(), '⏳ Aplicar marcações →');
+  assert.equal(total(env), total0); // ainda pendente
+  userEdit(env, 'Faturas', 'F3', true); // aplica
+  assert.equal(total(env), r2(total0 - 100));
+  assert.equal(block(env, 9).lines['De outras pessoas (fora do total)'], 100);
+  assert.equal(block(env, 9).lines['Parcelas'], 60);
+  assert.equal(sheet(env, 'Previsão').getRange(`F${itemRow(env, 'TV 2/10')}`).getValue(), true);
+  assert.equal(sheet(env, 'Faturas').getRange('F3').getValue(), false);
+});
+
+test('planilha existente ganha a aba Faturas sem pular para "Como começar"', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  env.ss.deleteSheet(sheet(env, 'Faturas'));
+  env.ss.active = null;
+  env.ctx.onOpen();
+  assert.ok(sheet(env, 'Faturas'));
+  assert.equal(env.ss.active, null);
+  assert.equal(block(env, 9).lines['Parcelas'], 160);
 });
 
 test('pendente que some da origem é removida; histórico antigo fica', () => {

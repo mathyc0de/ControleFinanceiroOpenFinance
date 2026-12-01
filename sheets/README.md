@@ -21,6 +21,7 @@ pessoa faz uma cópia do modelo e usa as **próprias** credenciais da Pluggy.
 | Aba | O que mostra |
 |---|---|
 | Previsão | Mês (o **atual** e os próximos 6), salário, liga/desliga das estimativas e as linhas da conta. No mês atual, o destaque é **"Resta no mês"**; nos próximos, **"Sobra prevista"**. A lista **Gastos do mês** traz tudo o que já está lançado (fatura que vence no mês e Pix/débitos da conta), com a caixa **É de outra pessoa?** |
+| Faturas | **Fatura atual** (vence no mês) e **próxima fatura** (aberta), lado a lado: parcelas, outras compras já lançadas, estimativa do que ainda entra, total oficial (quando fechada) e os itens de cada uma, com a caixa **É de outra pessoa?** |
 | Resumo | Gasto por categoria × mês anterior, maiores favorecidos, gastos × entradas em 12 meses e conferência das faturas |
 | Transações | Tudo o que foi importado. **Minha categoria** é editável e o sync nunca sobrescreve essa coluna |
 
@@ -46,7 +47,7 @@ conta e dos gastos, mas continua na conferência da fatura, porque está nela de
 - numa **compra à vista ou num Pix**, marca só aquele item.
 
 As caixas funcionam **em lote**: marque quantas quiser (a linha fica riscada na hora) e depois marque
-**Aplicar marcações →**, ao lado do título da lista. Trocar o mês, o salário ou as opções, sincronizar e
+**Aplicar marcações →**, ao lado do título da lista (na aba Faturas, no topo). Trocar o mês, o salário ou as opções, sincronizar e
 Recalcular também aplicam o que estiver pendente.
 
 A marca fica salva como **De outra pessoa** em "Minha categoria", na aba Transações. Lá também existe
