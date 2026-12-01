@@ -20,26 +20,33 @@ pessoa faz uma cópia do modelo e usa as **próprias** credenciais da Pluggy.
 
 | Aba | O que mostra |
 |---|---|
-| Previsão | Mês (próximos 6), salário, liga/desliga das estimativas, linhas da previsão (com o **total das parcelas**), **sobra** e a lista de parcelas. Na lista, a caixa **É de outra pessoa?** tira da previsão e dos gastos todas as parcelas de uma compra que alguém te reembolsa |
-| Resumo | Gasto por categoria × mês anterior, maiores favorecidos, gastos × entradas em 12 meses, conferência das faturas |
+| Previsão | Mês (o **atual** e os próximos 6), salário, liga/desliga das estimativas e as linhas da conta. No mês atual, o destaque é **"Resta no mês"**; nos próximos, **"Sobra prevista"**. A lista **Gastos do mês** traz tudo o que já está lançado (fatura que vence no mês e Pix/débitos da conta), com a caixa **É de outra pessoa?** |
+| Resumo | Gasto por categoria × mês anterior, maiores favorecidos, gastos × entradas em 12 meses e conferência das faturas |
 | Transações | Tudo o que foi importado. **Minha categoria** é editável e o sync nunca sobrescreve essa coluna |
-| Recorrentes | Débitos da conta que se repetem todo mês; marque **Ignorar** no que não é gasto fixo |
 
-### Como a previsão é calculada
+### Como a conta do mês é feita
 
-Para o mês escolhido:
+Visão de caixa, ou seja, o que sai da conta no mês escolhido:
 
-1. **Fatura já lançada:** separada em **parcelas** e **outras compras** (à vista, estornos, encargos) que a
-   Pluggy já atribui à fatura que vence no mês.
-2. **Compras que ainda vão entrar** (estimativa, por cartão): média das compras à vista das 3 últimas faturas
-   fechadas × a fração do ciclo que ainda falta.
-3. **Débitos recorrentes na conta** (estimativa): favorecidos que aparecem em pelo menos 3 dos últimos 6 meses
-   e em um dos 2 últimos. Usa o valor mediano.
-4. **Outros gastos da conta** (estimativa): média dos últimos 3 meses de Pix e débitos que não são recorrentes.
+1. **Fatura do cartão que vence no mês:** dividida em **parcelas** e **outras compras** já lançadas (à vista,
+   estornos, encargos).
+2. **Compras que ainda vão entrar na fatura** (estimativa, por cartão): só se a fatura ainda não fechou. É a
+   média das compras à vista das 3 últimas faturas fechadas × a fração do ciclo que ainda falta.
+3. **Gastos na conta já feitos** (só no mês atual): Pix e débitos do mês até hoje.
+4. **Gastos na conta, estimativa:** a média mensal dos gastos da conta nos últimos 3 meses × a fração do mês
+   que ainda falta (o mês inteiro, num mês futuro).
 
-**Sobra = salário − (1 + 2 + 3 + 4).** Pagamento de fatura, Pix para você mesmo e aplicações não contam como
-gasto. Em "Minha categoria", **Transferência interna** tira a transação dos gastos, e **De outra pessoa** marca
-compras de terceiros: elas saem da previsão e dos gastos, mas continuam na conferência da fatura.
+**Resta / Sobra = salário − (1 + 2 + 3 + 4).** Pagamento de fatura, Pix para você mesmo e aplicações não
+contam como gasto.
+
+Na lista **Gastos do mês**, a caixa **É de outra pessoa?** serve para o que alguém te reembolsa. O item sai da
+conta e dos gastos, mas continua na conferência da fatura, porque está nela de verdade:
+
+- numa **parcela**, a caixa marca a compra inteira, com todas as parcelas, em todos os meses;
+- numa **compra à vista ou num Pix**, marca só aquele item.
+
+A marca fica salva como **De outra pessoa** em "Minha categoria", na aba Transações. Lá também existe
+**Transferência interna**, que tira um item dos gastos.
 
 ### Privacidade
 
@@ -63,7 +70,7 @@ npm run push        # envia src/ para os projetos em .clasp.modelo.json e .clasp
 - `src/Pluggy.js`: cliente da API (UrlFetchApp), com `/v2/transactions` por cursor e `/bills`.
 - `src/Store.js` e `src/Layout.js`: abas, formatos e intervalos nomeados. A planilha se monta sozinha no
   `onOpen`.
-- `src/Render.js`: Previsão, Resumo e Recorrentes. Não acessa a rede, então roda no `onEdit`.
+- `src/Render.js`: Previsão (com a lista "Gastos do mês") e Resumo. Não acessa a rede, então roda no `onEdit`.
 - `src/Main.js`: menu, sync, gatilhos e o diálogo de configuração (`src/Config.html`).
 - `test/gas-mock.js`: simulador dos serviços do Apps Script. Recusa métodos que não existem, para pegar erro de
   digitação antes de subir.

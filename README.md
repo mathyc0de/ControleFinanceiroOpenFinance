@@ -7,8 +7,8 @@ dinheiro foi (categorias, favorecidos, evolução mensal).
 ## O produto: planilha-modelo do Google Sheets → [`sheets/`](sheets/README.md)
 
 Sem servidor e sem app: cada pessoa faz uma cópia da planilha-modelo e informa as **próprias**
-credenciais da Pluggy. O Apps Script importa as transações e preenche as abas Previsão, Resumo,
-Transações e Recorrentes. Veja [`sheets/README.md`](sheets/README.md).
+credenciais da Pluggy. O Apps Script importa as transações e preenche as abas Previsão, Resumo
+e Transações. Veja [`sheets/README.md`](sheets/README.md).
 
 ## v1 em Python (referência)
 

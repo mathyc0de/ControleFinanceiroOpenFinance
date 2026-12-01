@@ -134,6 +134,7 @@ class Sheet {
   setConditionalFormatRules(rules) { this.cfRules = rules; return this; }
   getFilter() { return this.filter; }
   clearContents() { this.data.clear(); return this; }
+  clear() { this.data.clear(); this.links.clear(); return this; }
   appendRow(row) { const r = this.getLastRow() + 1; row.forEach((v, i) => this.set(r, i + 1, v)); return this; }
   deleteRows(start, n) {
     const moved = new Map();

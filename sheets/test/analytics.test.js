@@ -113,21 +113,48 @@ test('previsão do próximo mês', () => {
   const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
   assert.equal(lines['Fatura do cartão — parcelas'], 100);
   assert.equal(lines['Fatura do cartão — outras compras já lançadas'], 250); // 300 − 50 (estorno)
-  assert.equal(fc.installmentsTotal, 100);
   approx(lines['Fatura do cartão — compras que ainda vão entrar'], 900 * 11 / 30);
-  assert.equal(lines['Débitos recorrentes na conta'], 1500);
-  approx(lines['Outros gastos na conta (Pix, débito)'], 30); // 90 / 3 meses
-  approx(fc.total, 350 + 330 + 1500 + 30);
+  // média mensal da conta em ago–out: aluguel 1500 ×3 + padaria 90
+  approx(lines['Gastos na conta — estimativa'], (1500 * 3 + 90) / 3);
+  assert.ok(!('Gastos na conta já feitos' in lines)); // mês futuro
+  approx(fc.total, 100 + 250 + 330 + 1530);
   approx(fc.remaining, 5000 - fc.total);
-  assert.equal(fc.installments.length, 1);
+  assert.equal(fc.isCurrentMonth, false);
+  assert.deepEqual(fc.items.map((t) => t.id).sort(), ['d1', 'd2', 'd3']);
+  assert.equal(fc.itemsTotal, 350);
 });
 
-test('previsão respeita as opções e os ignorados', () => {
+test('mês atual: fatura que vence no mês + conta já gasta + estimativa do resto do mês', () => {
+  const fc = A.forecastMonth(fixture(), bills, '2026-11', TODAY, 5000);
+  const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
+  assert.equal(fc.isCurrentMonth, true);
+  assert.equal(lines['Fatura do cartão — parcelas'], 0);
+  assert.equal(lines['Fatura do cartão — outras compras já lançadas'], 900);
+  assert.ok(!('Fatura do cartão — compras que ainda vão entrar' in lines)); // fatura de nov já fechou
+  assert.equal(lines['Gastos na conta já feitos'], 1500); // aluguel de 05/11 (fatura paga é interna)
+  approx(lines['Gastos na conta — estimativa até o fim do mês'], 1530 * 10 / 30);
+  approx(fc.total, 900 + 1500 + 510);
+  approx(fc.remaining, 5000 - 2910);
+  // lista: tudo que já está lançado no mês, mais recente primeiro
+  assert.deepEqual(fc.items.map((t) => [t.id, t.value]), [['r3', 1500], ['s2', 900]]);
+  assert.equal(fc.itemsTotal, 2400);
+  assert.equal(fc.itemsCount, 2);
+  assert.equal(fc.items[0].key, 'id:r3');
+});
+
+test('previsão respeita as opções', () => {
   const fc = A.forecastMonth(fixture(), bills, '2027-01', TODAY, 5000, {
-    includeCardEstimate: false, includeBankOther: false, excludedRecurring: ['IMOBILIARIA'] });
+    includeCardEstimate: false, includeBankOther: false });
   assert.deepEqual(fc.lines.map((l) => l.label),
     ['Fatura do cartão — parcelas', 'Fatura do cartão — outras compras já lançadas']);
   assert.equal(fc.total, 100);
+});
+
+test('fração do mês que falta', () => {
+  approx(A.remainingMonthFraction('2026-11', TODAY), 10 / 30, 1e-9);
+  assert.equal(A.remainingMonthFraction('2026-12', TODAY), 1);
+  assert.equal(A.remainingMonthFraction('2026-10', TODAY), 0);
+  assert.equal(A.remainingMonthFraction('2026-11', '2026-11-30'), 0);
 });
 
 test('fatura fechada não tem estimativa', () => {
@@ -175,8 +202,9 @@ test('compra de outra pessoa sai da previsão e dos gastos, mas fica na conferê
   const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
   assert.equal(lines['Fatura do cartão — parcelas'], 0);
   assert.equal(fc.thirdPartyTotal, 100);
-  assert.equal(fc.installments.length, 1); // continua listada (para poder desmarcar)
-  assert.equal(fc.installments[0].thirdParty, true);
+  const d2 = fc.items.find((i) => i.id === 'd2'); // continua listada (para poder desmarcar)
+  assert.equal(d2.thirdParty, true);
+  assert.equal(fc.itemsTotal, 250);
   assert.equal(A.forecastMonth(txs, bills, '2027-01', TODAY, 0).installmentsTotal, 0); // vale p/ todas
   const dec = A.billCheck(txs, bills.concat([{ id: 'b12', accountId: 'card', dueDate: '2026-12-08',
     closingDate: '2026-12-01', totalAmount: 350 }])).find((r) => r.billMonth === '2026-12');
@@ -184,12 +212,16 @@ test('compra de outra pessoa sai da previsão e dos gastos, mas fica na conferê
   assert.ok(A.userCategoryOptions().includes(A.THIRD_PARTY_USER_CATEGORY));
 });
 
-test('recorrente exige atividade recente', () => {
-  const rec = A.detectRecurring(fixture(), TODAY);
-  assert.deepEqual(rec.map((r) => r.counterparty), ['Imobiliaria']);
-  assert.equal(rec[0].paidThisMonth, true);
-  assert.equal(rec[0].expected, 1500);
-  assert.deepEqual(A.detectRecurring(fixture(), '2027-02-10'), []);
+test('Pix ou compra à vista de outra pessoa: marca só aquele item', () => {
+  const t = byId(fixture());
+  assert.equal(A.itemKey(t.d2), A.purchaseKey(t.d2)); // parcela: a compra inteira
+  assert.equal(A.itemKey(t.d1), 'id:d1');
+  const txs = A.classifyAll(fixture().map((x) => (x.id === 'r3' ? { ...x, userCategory: A.THIRD_PARTY_USER_CATEGORY } : x)));
+  const fc = A.forecastMonth(txs, bills, '2026-11', TODAY, 0);
+  const lines = Object.fromEntries(fc.lines.map((l) => [l.label, l.amount]));
+  assert.equal(lines['Gastos na conta já feitos'], 0);
+  assert.equal(fc.thirdPartyTotal, 1500);
+  assert.equal(fc.items.find((i) => i.id === 'r3').thirdParty, true);
 });
 
 test('métricas', () => {
@@ -249,7 +281,6 @@ test('utilitários', () => {
   assert.equal(A.parseMonthLabel('dez/2026'), '2026-12');
   assert.equal(A.parseMonthLabel('2027-03'), '2027-03');
   assert.equal(A.parseMonthLabel('xyz'), null);
-  assert.equal(A.median([3, 1, 2, 10]), 2.5);
   const ids = A.parseItemIds('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee, abc\naaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
   assert.deepEqual(ids, ['aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'abc']);
   assert.deepEqual(A.invalidItemIds(ids), ['abc']);

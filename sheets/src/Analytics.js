@@ -76,13 +76,6 @@ function sum(list, fn) {
   return s;
 }
 
-function median(values) {
-  var v = values.slice().sort(function (a, b) { return a - b; });
-  var n = v.length;
-  if (!n) return 0;
-  return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
-}
-
 /** "R$ 1.234,56" */
 function brl(v) {
   var parts = Math.abs(v).toFixed(2).split('.');
@@ -334,69 +327,42 @@ function cycleFromBills(bills) {
   return makeCycle(Number(close.slice(8, 10)), offset);
 }
 
-// ------------------------------------------------------------------ recorrentes
+// ------------------------------------------------------------------ previsão do mês
 
-/**
- * Saídas da conta corrente que se repetem mês a mês (mesmo favorecido).
- * Recorrente = aparece em >= minMonths meses distintos da janela e em pelo menos
- * um dos 2 meses mais recentes (descarta o que já acabou).
- * Valor esperado = mediana do total mensal com esse favorecido.
- */
-function detectRecurring(txs, today, opts) {
-  opts = opts || {};
-  var windowMonths = opts.windowMonths || 6;
-  var minMonths = opts.minMonths || 3;
-  var cur = monthOf(today);
-  var months = {};
-  for (var i = 0; i < windowMonths; i++) months[monthAdd(cur, -i)] = true;
-  var prev = monthAdd(cur, -1);
-  var exp = txs.filter(function (t) {
-    return t.kind === 'expense' && t.accountType !== 'CREDIT' && months[t.month];
-  }).sort(function (a, b) { return a.dateIso < b.dateIso ? -1 : a.dateIso > b.dateIso ? 1 : 0; });
-  var groups = {};
-  exp.forEach(function (t) {
-    var key = t.counterparty.toLowerCase();
-    var g = groups[key] || (groups[key] = { monthly: {}, last: null });
-    g.monthly[t.month] = (g.monthly[t.month] || 0) + t.spend;
-    g.last = t;
-  });
-  var rows = [];
-  Object.keys(groups).forEach(function (key) {
-    var g = groups[key];
-    var ms = Object.keys(g.monthly).sort();
-    if (ms.length >= minMonths && (g.monthly[cur] !== undefined || g.monthly[prev] !== undefined)) {
-      rows.push({
-        counterparty: g.last.counterparty,
-        months: ms.length,
-        expected: round2(median(ms.map(function (m) { return g.monthly[m]; }))),
-        lastMonth: ms[ms.length - 1],
-        categoryPt: g.last.categoryPt,
-        paidThisMonth: g.monthly[cur] !== undefined,
-      });
-    }
-  });
-  return rows.sort(function (a, b) { return b.expected - a.expected; });
+/** Identifica o item na lista "Gastos do mês": a compra parcelada inteira ou a transação. */
+function itemKey(t) {
+  return purchaseKey(t) || 'id:' + t.id;
 }
 
-// ------------------------------------------------------------------ previsão
+/** Fração do mês que ainda falta depois de hoje (0 no último dia). */
+function remainingMonthFraction(month, today) {
+  if (month > monthOf(today)) return 1;
+  if (month < monthOf(today)) return 0;
+  var days = daysInMonth(month);
+  return (days - Number(today.slice(8, 10))) / days;
+}
 
 /**
- * Quanto vai sair em `target` (mês-calendário de pagamento, "YYYY-MM").
+ * Quanto sai em `target` ("YYYY-MM", mês-calendário de pagamento) — o mês atual ou
+ * um mês futuro. Visão de caixa: o que sai da conta no mês.
  *
- * 1. Fatura do cartão que vence no mês: tudo que já está lançado nela (compras,
- *    parcelas, estornos) — vem pronto da Pluggy em `billMonth`.
+ * 1. Fatura do cartão que vence no mês: parcelas e demais compras já lançadas nela
+ *    (vêm prontas da Pluggy em `billMonth`).
  * 2. Se a fatura ainda não fechou: média das compras à vista das últimas faturas
  *    fechadas × fração do ciclo que ainda falta (por cartão).
- * 3. Débitos recorrentes na conta corrente.
- * 4. Outros gastos da conta (média dos últimos meses, sem os recorrentes).
+ * 3. Mês atual: Pix/débitos já feitos na conta.
+ * 4. Estimativa do que ainda vai sair na conta: média mensal dos gastos da conta
+ *    nos últimos meses × fração do mês que falta.
+ *
+ * `items` lista tudo o que já está lançado (1 e 3), inclusive o que é de outra
+ * pessoa (marcado, fora do total), para a lista "Gastos do mês".
  */
 function forecastMonth(txs, bills, target, today, salary, opts) {
   opts = opts || {};
   var includeCardEstimate = opts.includeCardEstimate !== false;
   var includeBankOther = opts.includeBankOther !== false;
   var avgMonths = opts.avgMonths || 3;
-  var excluded = {};
-  (opts.excludedRecurring || []).forEach(function (s) { excluded[String(s).toLowerCase()] = true; });
+  var cur = monthOf(today);
 
   var lines = [];
   var card = txs.filter(function (t) { return t.accountType === 'CREDIT' && t.kind === 'expense'; });
@@ -411,39 +377,19 @@ function forecastMonth(txs, bills, target, today, salary, opts) {
   });
   var ids = Object.keys(cycles);
 
-  // 1. já lançado na fatura: parcelas + demais compras/estornos
+  // 1. fatura do mês: parcelas + demais compras/estornos
   var inBill = card.filter(function (t) { return t.billMonth === target; });
   var instInBill = inBill.filter(function (t) { return t.paymentType === 'INSTALLMENT'; });
   var installmentsTotal = round2(sum(instInBill, function (t) { return t.spend; }));
-  // lista inclui as parcelas de outras pessoas (para poder reativá-las)
-  var installments = txs.filter(function (t) {
-    return t.accountType === 'CREDIT' && t.billMonth === target && t.paymentType === 'INSTALLMENT' &&
-      (t.kind === 'expense' || t.kind === 'thirdparty');
-  }).map(function (t) {
-    var o = Object.assign({}, t);
-    o.thirdParty = t.kind === 'thirdparty';
-    o.installmentAmount = t.amount;
-    return o;
-  }).sort(function (a, b) { return b.installmentAmount - a.installmentAmount; });
-  var thirdPartyTotal = round2(sum(installments.filter(function (t) { return t.thirdParty; }),
-    function (t) { return t.installmentAmount; }));
   var allClosed = ids.length > 0 && ids.every(function (id) {
     return target < cycles[id].openBillMonth(today);
   });
   var billNote = 'fatura que vence em ' + monthLabel(target) + (allClosed ? ' (fechada)' : '');
-  lines.push({
-    label: 'Fatura do cartão — parcelas',
-    amount: installmentsTotal,
-    detail: instInBill.length + ' parcelas; ' + billNote +
-      (thirdPartyTotal ? '; sem ' + brl(thirdPartyTotal) + ' de outras pessoas' : ''),
-    estimate: false,
-  });
-  lines.push({
-    label: 'Fatura do cartão — outras compras já lançadas',
+  lines.push({ label: 'Fatura do cartão — parcelas', amount: installmentsTotal,
+    detail: instInBill.length + ' parcelas; ' + billNote, estimate: false });
+  lines.push({ label: 'Fatura do cartão — outras compras já lançadas',
     amount: round2(sum(inBill, function (t) { return t.spend; }) - installmentsTotal),
-    detail: 'compras à vista, estornos e encargos já na ' + billNote,
-    estimate: false,
-  });
+    detail: 'compras à vista, estornos e encargos já na ' + billNote, estimate: false });
 
   // 2. estimativa do que ainda vai entrar na fatura aberta
   if (includeCardEstimate) {
@@ -471,40 +417,60 @@ function forecastMonth(txs, bills, target, today, salary, opts) {
     }
   }
 
-  // 3. recorrentes da conta
-  var rec = detectRecurring(txs, today).filter(function (r) {
-    return !excluded[r.counterparty.toLowerCase()];
+  // 3. gastos na conta já feitos no mês (mês atual)
+  var bankDone = txs.filter(function (t) {
+    return t.accountType !== 'CREDIT' && t.kind === 'expense' && t.month === target && t.localDate <= today;
   });
-  var recTotal = sum(rec, function (r) { return r.expected; });
-  if (recTotal) {
-    lines.push({ label: 'Débitos recorrentes na conta', amount: round2(recTotal),
-      detail: rec.length + ' favorecidos que se repetem todo mês (valor mediano)', estimate: true });
+  if (target <= cur) {
+    lines.push({ label: 'Gastos na conta já feitos', amount: round2(sum(bankDone, function (t) { return t.spend; })),
+      detail: bankDone.length + ' Pix/débitos em ' + monthLabel(target) + ' até hoje', estimate: false });
   }
 
-  // 4. demais gastos da conta
+  // 4. estimativa do que ainda vai sair na conta
   if (includeBankOther) {
-    var cur = monthOf(today);
     var pastM = [];
     for (var j = 1; j <= avgMonths; j++) pastM.push(monthAdd(cur, -j));
-    var recKeys = Object.assign({}, excluded);
-    rec.forEach(function (r) { recKeys[r.counterparty.toLowerCase()] = true; });
-    var other = sum(txs.filter(function (t) {
-      return t.accountType !== 'CREDIT' && t.kind === 'expense' && pastM.indexOf(t.month) >= 0 &&
-        !recKeys[t.counterparty.toLowerCase()];
+    var avgBank = sum(txs.filter(function (t) {
+      return t.accountType !== 'CREDIT' && t.kind === 'expense' && pastM.indexOf(t.month) >= 0;
     }), function (t) { return t.spend; }) / avgMonths;
-    if (other) {
-      lines.push({ label: 'Outros gastos na conta (Pix, débito)', amount: round2(other),
-        detail: 'média de ' + monthLabel(pastM[pastM.length - 1]) + ' a ' + monthLabel(pastM[0]) +
-          ', sem os recorrentes', estimate: true });
+    var fracM = remainingMonthFraction(target, today);
+    if (avgBank && fracM > 0) {
+      lines.push({
+        label: target === cur ? 'Gastos na conta — estimativa até o fim do mês' : 'Gastos na conta — estimativa',
+        amount: round2(avgBank * fracM),
+        detail: 'média mensal de ' + monthLabel(pastM[pastM.length - 1]) + ' a ' + monthLabel(pastM[0]) +
+          ' (' + brl(avgBank) + ')' + (fracM < 1 ? ' × ' + Math.round(fracM * 100) + '% do mês que falta' : ''),
+        estimate: true,
+      });
     }
+  }
+
+  // itens já lançados no mês (inclui os de outras pessoas, marcados)
+  var items = txs.filter(function (t) {
+    if (t.kind !== 'expense' && t.kind !== 'thirdparty') return false;
+    if (t.accountType === 'CREDIT') return t.billMonth === target;
+    return t.month === target && t.localDate <= today;
+  }).map(function (t) {
+    var o = Object.assign({}, t);
+    o.thirdParty = t.kind === 'thirdparty';
+    o.value = t.accountType === 'CREDIT' ? t.amount : -t.amount;  // saída positiva
+    o.key = itemKey(t);
+    return o;
+  }).sort(function (a, b) { return a.dateIso < b.dateIso ? 1 : a.dateIso > b.dateIso ? -1 : 0; });
+  var own = items.filter(function (t) { return !t.thirdParty; });
+  var thirdPartyTotal = round2(sum(items.filter(function (t) { return t.thirdParty; }),
+    function (t) { return t.value; }));
+  if (thirdPartyTotal) {
+    lines[0].detail += '; sem os itens de outras pessoas (' + brl(thirdPartyTotal) + ')';
   }
 
   var total = round2(sum(lines, function (l) { return l.amount; }));
   salary = Number(salary) || 0;
   return {
-    month: target, salary: salary, lines: lines, total: total,
-    remaining: round2(salary - total), installments: installments, recurring: rec,
-    installmentsTotal: installmentsTotal, thirdPartyTotal: thirdPartyTotal,
+    month: target, isCurrentMonth: target === cur, salary: salary, lines: lines, total: total,
+    remaining: round2(salary - total), installmentsTotal: installmentsTotal, items: items,
+    itemsTotal: round2(sum(own, function (t) { return t.value; })), itemsCount: own.length,
+    thirdPartyTotal: thirdPartyTotal,
   };
 }
 
@@ -593,13 +559,14 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     INTERNAL_USER_CATEGORY: INTERNAL_USER_CATEGORY, THIRD_PARTY_USER_CATEGORY: THIRD_PARTY_USER_CATEGORY,
     userCategoryOptions: userCategoryOptions, baseDescription: baseDescription, purchaseKey: purchaseKey,
-    categoryPt: categoryPt, round2: round2, median: median, brl: brl, localDateOf: localDateOf,
+    categoryPt: categoryPt, round2: round2, brl: brl, localDateOf: localDateOf,
     todayLocal: todayLocal, monthAdd: monthAdd, monthLabel: monthLabel,
     parseMonthLabel: parseMonthLabel, parseItemIds: parseItemIds, invalidItemIds: invalidItemIds,
     counterpartyOf: counterpartyOf, normalizePluggyTx: normalizePluggyTx, normalizeBill: normalizeBill,
     normalizeAccount: normalizeAccount, mergeTransactions: mergeTransactions, mergeBills: mergeBills,
     classifyTx: classifyTx, classifyAll: classifyAll, makeCycle: makeCycle,
-    cycleFromBills: cycleFromBills, detectRecurring: detectRecurring, forecastMonth: forecastMonth,
+    cycleFromBills: cycleFromBills, itemKey: itemKey, remainingMonthFraction: remainingMonthFraction,
+    forecastMonth: forecastMonth,
     billCheck: billCheck, byCategory: byCategory, topCounterparties: topCounterparties,
     monthlySeries: monthlySeries, availableMonths: availableMonths,
   };

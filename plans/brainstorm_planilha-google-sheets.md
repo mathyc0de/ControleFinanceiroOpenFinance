@@ -3,6 +3,10 @@
 **Data:** 2026-11-30
 
 > Substitui `brainstorm_v2-app-celular.md` (app Flutter + back-end compartilhado), que foi abandonado.
+>
+> **Atualizações (2026-11-30):** aba *Recorrentes* removida, e a estimativa da conta passou a usar a média de
+> todos os gastos da conta. A *Previsão* ganhou o **mês atual** ("Resta no mês") e a lista **Gastos do mês**,
+> com a caixa "É de outra pessoa?" (#8 e #9).
 
 ---
 

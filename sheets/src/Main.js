@@ -36,7 +36,7 @@ function onOpen() {
   }
 }
 
-/** Recalcula ao mudar mês, opções, "Ignorar" ou "Minha categoria" (sem acessar a rede). */
+/** Recalcula ao mudar mês, salário, opções, "É de outra pessoa?" ou "Minha categoria" (sem rede). */
 function onEdit(e) {
   if (!e || !e.range) return;
   try {
@@ -47,13 +47,11 @@ function onEdit(e) {
     if (name === SHEET.FORECAST) {
       if ([NAMED.MONTH, NAMED.SALARY, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
         renderForecast_(ss, loadData_(ss), todayLocal());
-      } else if (r.getColumn() <= 6 && r.getLastColumn() >= 6 && r.getLastRow() >= FC.INST_ROW) {
+      } else if (r.getColumn() <= 6 && r.getLastColumn() >= 6 && r.getLastRow() >= FC.ITEM_ROW) {
         toggleThirdPartyFromForecast_(ss, sh, r);
       }
     } else if (name === SHEET.SUMMARY) {
       if (touches_(r, ss.getRangeByName(NAMED.SUMMARY_MONTH))) renderSummary_(ss, loadData_(ss), todayLocal());
-    } else if (name === SHEET.RECURRING) {
-      if (r.getLastColumn() >= 7 && r.getLastRow() >= RC.ROW) renderForecast_(ss, loadData_(ss), todayLocal());
     } else if (name === SHEET.TX) {
       var c = TX_COL.USER_CATEGORY;
       if (r.getColumn() <= c && r.getLastColumn() >= c && r.getLastRow() >= 2) {
@@ -71,17 +69,17 @@ function onEdit(e) {
   }
 }
 
-/** Checkbox "É de outra pessoa?" na lista de parcelas da Previsão. */
+/** Checkbox "É de outra pessoa?" na lista "Gastos do mês" da Previsão. */
 function toggleThirdPartyFromForecast_(ss, sh, r) {
-  var first = Math.max(FC.INST_ROW, r.getRow());
+  var first = Math.max(FC.ITEM_ROW, r.getRow());
   var vals = sh.getRange(first, 6, r.getLastRow() - first + 1, 2).getValues();
   var on = [];
   var off = [];
   vals.forEach(function (v) {
     if (v[1]) (v[0] === true ? on : off).push(String(v[1]));
   });
-  if (on.length) setThirdPartyPurchases_(ss, on, true);
-  if (off.length) setThirdPartyPurchases_(ss, off, false);
+  if (on.length) setThirdPartyItems_(ss, on, true);
+  if (off.length) setThirdPartyItems_(ss, off, false);
   var data = loadData_(ss);
   var today = todayLocal();
   renderForecast_(ss, data, today);

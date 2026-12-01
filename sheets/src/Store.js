@@ -8,7 +8,7 @@ var SHEET = {
   FORECAST: 'Previsão',
   SUMMARY: 'Resumo',
   TX: 'Transações',
-  RECURRING: 'Recorrentes',
+  RECURRING: 'Recorrentes',  // aba removida; nome mantido só para limpar planilhas antigas
   ACCOUNTS: '_contas',
   BILLS: '_faturas',
   LOG: '_sync',
@@ -149,10 +149,11 @@ function refreshKindForRows_(sh, firstRow, numRows) {
 }
 
 /**
- * Marca (on=true) ou desmarca como "De outra pessoa" TODAS as parcelas das compras
- * indicadas. Desmarcar só limpa o que estava com essa categoria.
+ * Marca (on=true) ou desmarca como "De outra pessoa" os itens indicados por `itemKey`:
+ * numa compra parcelada, TODAS as parcelas; senão, só a transação. Desmarcar só limpa
+ * o que estava com essa categoria (não apaga outras escolhas do usuário).
  */
-function setThirdPartyPurchases_(ss, keys, on) {
+function setThirdPartyItems_(ss, keys, on) {
   var sh = sheet_(ss, SHEET.TX);
   var last = sh.getLastRow();
   if (last < 2 || !keys.length) return 0;
@@ -163,8 +164,7 @@ function setThirdPartyPurchases_(ss, keys, on) {
   var cats = values.map(function (row) {
     var cur = String(row[TX_COL.USER_CATEGORY - 1] || '');
     if (!row[11]) return [cur];
-    var key = purchaseKey(rowToTx_(row));
-    if (!key || !want[key]) return [cur];
+    if (!want[itemKey(rowToTx_(row))]) return [cur];
     var next = on ? THIRD_PARTY_USER_CATEGORY : (cur === THIRD_PARTY_USER_CATEGORY ? '' : cur);
     if (next !== cur) changed++;
     return [next];

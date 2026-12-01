@@ -69,21 +69,29 @@ const txRows = (env) => {
   return sh.getRange(2, 1, sh.getLastRow() - 1, 20).getValues();
 };
 
+const linesOf = (env) => Object.fromEntries(sheet(env, 'Previsão').getRange('A10:B16').getValues()
+  .filter((r) => r[0]).map((r) => [r[0], r[1]]));
+const itemRows = (env) => sheet(env, 'Previsão').getRange('A21:G40').getValues().filter((r) => r[1]);
+const itemRow = (env, desc) => 21 + itemRows(env).findIndex((r) => r[1] === desc);
+const total = (env) => env.ss.getRangeByName('PREV_TOTAL').getValue();
+const r2 = (x) => Math.round(x * 100) / 100;
+
 test('planilha nova se monta sozinha no onOpen', () => {
   const env = setup();
   const names = env.ss.getSheets().map((s) => s.name);
-  assert.deepEqual(names, ['Como começar', 'Previsão', 'Resumo', 'Transações', 'Recorrentes', '_contas', '_faturas', '_sync']);
+  assert.deepEqual(names, ['Como começar', 'Previsão', 'Resumo', 'Transações', '_contas', '_faturas', '_sync']);
   assert.ok(['_contas', '_faturas', '_sync'].every((n) => sheet(env, n).hidden));
-  assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'dez/2026');
+  assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'nov/2026'); // mês atual é o padrão
   assert.match(String(sheet(env, 'Previsão').getRange('A10').getValue()), /Configurar credenciais/);
   // links do guia são texto com link (fórmula dependeria da localidade)
   const start = sheet(env, 'Como começar');
   assert.ok([...start.data.values()].every((v) => !String(v).startsWith('=')));
   assert.ok([...start.links.values()].includes('https://dashboard.pluggy.ai'));
+  assert.ok(![...start.data.values()].some((v) => /Recorrentes/.test(String(v))));
   assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
   // abrir de novo não recria nada
   env.ctx.onOpen();
-  assert.equal(env.ss.getSheets().length, 8);
+  assert.equal(env.ss.getSheets().length, 7);
 });
 
 test('sobra = salário − previsão e reage ao salário', () => {
@@ -91,29 +99,42 @@ test('sobra = salário − previsão e reage ao salário', () => {
   env.ctx.salvarConfiguracao(form());
   assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
   userEdit(env, 'Previsão', 'B5', 5000);
-  const total = env.ss.getRangeByName('PREV_TOTAL').getValue();
-  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), Math.round((5000 - total) * 100) / 100);
+  assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), r2(5000 - total(env)));
 });
 
-test('planilha montada pela versão antiga é consertada ao abrir', () => {
+test('planilha montada por versões antigas é consertada ao abrir', () => {
   const env = setup();
-  // simula o layout antigo: fórmulas com vírgula (#ERROR! em pt_BR) e sem o nome PREV_SOBRA
+  // layout antigo: fórmulas com vírgula, sem PREV_SOBRA, sem purchaseDate, lista de parcelas,
+  // aba Recorrentes e guia desatualizado
   delete env.ss.named.PREV_SOBRA;
   sheet(env, 'Previsão').set(4, 5, '=IF(N(B5)>0, N(B5)-N(E5), "informe o salário")');
+  sheet(env, 'Previsão').set(7, 1, 'Incluir outros gastos da conta (Pix, débito)');
+  sheet(env, 'Previsão').set(20, 4, 'Parcela');
   sheet(env, 'Como começar').set(5, 1, '=HYPERLINK("https://meu.pluggy.ai","Abra meu.pluggy.ai")');
-  sheet(env, 'Transações').set(1, 21, '');           // sem a coluna purchaseDate
-  sheet(env, 'Previsão').set(19, 7, '');              // sem a coluna de chave das parcelas
+  sheet(env, 'Como começar').set(22, 1, '• Em Recorrentes, marque "Ignorar" no que não é gasto fixo de verdade.');
+  sheet(env, 'Transações').set(1, 21, '');
+  env.ss.insertSheet('Recorrentes').set(1, 1, '🔁 Débitos recorrentes na conta');
   env.ctx.onOpen();
+  assert.equal(env.ss.getSheetByName('Recorrentes'), null);
   assert.equal(sheet(env, 'Transações').get(1, 21), 'purchaseDate');
-  assert.equal(sheet(env, 'Previsão').get(19, 6), 'É de outra pessoa?');
-  assert.equal(sheet(env, 'Como começar').get(5, 1), 'Abra meu.pluggy.ai');
-  assert.equal(sheet(env, 'Como começar').links.get('5:1'), 'https://meu.pluggy.ai');
+  assert.equal(sheet(env, 'Previsão').get(20, 4), 'Origem');
+  assert.equal(sheet(env, 'Previsão').get(7, 1), 'Estimar gastos futuros na conta (Pix, débito)');
+  const start = sheet(env, 'Como começar');
+  assert.ok(![...start.data.values()].some((v) => /Recorrentes|HYPERLINK/.test(String(v))));
+  assert.equal(start.links.get('5:1'), 'https://meu.pluggy.ai');
   env.ctx.salvarConfiguracao(form());
   assert.equal(env.ss.getRangeByName('PREV_SOBRA').getValue(), 'informe o salário');
   // onEdit direto (sem passar pelo onOpen) também funciona numa planilha antiga
   delete env.ss.named.PREV_SOBRA;
   userEdit(env, 'Previsão', 'B5', 3000);
   assert.equal(typeof env.ss.getRangeByName('PREV_SOBRA').getValue(), 'number');
+});
+
+test('aba "Recorrentes" criada pelo usuário não é apagada', () => {
+  const env = setup();
+  env.ss.insertSheet('Recorrentes').set(1, 1, 'minhas anotações');
+  env.ctx.onOpen();
+  assert.ok(env.ss.getSheetByName('Recorrentes'));
 });
 
 test('credencial errada não salva nada', () => {
@@ -123,7 +144,7 @@ test('credencial errada não salva nada', () => {
   assert.equal(env.userProps.size, 0);
 });
 
-test('configurar → sincronizar → previsão, resumo e recorrentes', () => {
+test('configurar → sincronizar → mês atual, próximo mês e resumo', () => {
   const env = setup();
   const res = env.ctx.salvarConfiguracao(form());
   assert.equal(res.status, 'ok', JSON.stringify(res));
@@ -139,20 +160,35 @@ test('configurar → sincronizar → previsão, resumo e recorrentes', () => {
   assert.equal(fatura[2], -100); // compra no cartão aparece como saída
   assert.equal(rows.find((r) => r[11] === 'f0')[6], 'interna');
 
+  // mês atual (nov): fatura que vence em nov + conta já gasta + estimativa do resto do mês
   const prev = sheet(env, 'Previsão');
-  const lines = prev.getRange('A10:B15').getValues().filter((r) => r[0]);
-  const byLabel = Object.fromEntries(lines.map((r) => [r[0], r[1]]));
+  assert.equal(prev.getRange('D4').getValue(), 'Resta no mês');
+  let byLabel = linesOf(env);
+  assert.equal(byLabel['Fatura do cartão — parcelas'], 0);
+  assert.equal(byLabel['Fatura do cartão — outras compras já lançadas'], 900);
+  assert.equal(byLabel['Gastos na conta já feitos'], 1500);
+  assert.equal(byLabel['Gastos na conta — estimativa até o fim do mês'], 510); // 1530 × 10/30
+  assert.equal(total(env), byLabel['Total do mês (nov/2026)']);
+  assert.equal(total(env), 2910);
+  assert.match(String(prev.getRange('A2').getValue()), /^Última sincronização/);
+  assert.match(String(prev.getRange('A19').getValue()), /Gastos de nov\/2026 já lançados: R\$ 2\.400,00 \(2 itens\)/);
+  assert.deepEqual(itemRows(env).map((r) => [r[1], r[2], r[3], r[5]]), [
+    ['Transferência enviada pelo Pix|Imobiliaria', 1500, 'Conta', false],
+    ['Compra', 900, 'Cartão', false],
+  ]);
+  assert.equal(prev.getRange('A21').getValue() instanceof Date, true);
+
+  // próximo mês (dez)
+  userEdit(env, 'Previsão', 'B4', 'dez/2026');
+  assert.equal(prev.getRange('D4').getValue(), 'Sobra prevista');
+  byLabel = linesOf(env);
   assert.equal(byLabel['Fatura do cartão — parcelas'], 160); // TV 100 + sofá 60
   assert.equal(byLabel['Fatura do cartão — outras compras já lançadas'], 345); // 300 + 45 pendente
-  assert.equal(byLabel['Débitos recorrentes na conta'], 1500);
-  const total = env.ss.getRangeByName('PREV_TOTAL').getValue();
-  assert.equal(total, byLabel['Total previsto para dez/2026']);
-  assert.match(String(prev.getRange('A2').getValue()), /^Última sincronização/);
-  assert.equal(prev.getRange('A20').getValue() instanceof Date, true); // parcela listada
-
-  const rec = sheet(env, 'Recorrentes').getRange('A5:G6').getValues();
-  assert.equal(rec[0][0], 'Imobiliaria');
-  assert.equal(rec[0][6], false);
+  assert.equal(byLabel['Fatura do cartão — compras que ainda vão entrar'], 330);
+  assert.equal(byLabel['Gastos na conta — estimativa'], 1530);
+  assert.ok(!('Gastos na conta já feitos' in byLabel));
+  assert.match(String(prev.getRange('A19').getValue()), /R\$ 505,00 \(4 itens\)/);
+  assert.equal(itemRows(env).find((r) => r[1] === 'TV 2/10')[3], 'Cartão · parcela 2/10');
 
   const res2 = sheet(env, 'Resumo');
   assert.equal(env.ss.getRangeByName('RES_MES').getValue(), 'nov/2026');
@@ -163,14 +199,15 @@ test('configurar → sincronizar → previsão, resumo e recorrentes', () => {
 test('edições do usuário recalculam e são preservadas no próximo sync', () => {
   const env = setup();
   env.ctx.salvarConfiguracao(form());
-  const total0 = env.ss.getRangeByName('PREV_TOTAL').getValue();
+  const total0 = total(env);
 
-  userEdit(env, 'Previsão', 'B6', false); // desliga a estimativa do cartão
-  const total1 = env.ss.getRangeByName('PREV_TOTAL').getValue();
-  assert.ok(total1 < total0, `${total1} < ${total0}`);
+  userEdit(env, 'Previsão', 'B7', false); // desliga a estimativa da conta
+  assert.equal(total(env), r2(total0 - 510));
 
-  userEdit(env, 'Recorrentes', 'G5', true); // ignora o aluguel
-  assert.equal(env.ss.getRangeByName('PREV_TOTAL').getValue(), Math.round((total1 - 1500) * 100) / 100);
+  // o aluguel deste mês foi pago para outra pessoa: Pix marcado sai da conta
+  userEdit(env, 'Previsão', `F${itemRow(env, 'Transferência enviada pelo Pix|Imobiliaria')}`, true);
+  assert.equal(total(env), r2(total0 - 510 - 1500));
+  assert.match(String(sheet(env, 'Previsão').getRange('A19').getValue()), /R\$ 1\.500,00 de outras pessoas/);
 
   // corrige a categoria de uma linha: vira transferência interna
   const sh = sheet(env, 'Transações');
@@ -179,43 +216,50 @@ test('edições do usuário recalculam e são preservadas no próximo sync', () 
   assert.equal(sh.getRange(idx + 2, 7).getValue(), 'interna');
 
   userEdit(env, 'Previsão', 'B4', 'jan/2027');
-  assert.match(String(sheet(env, 'Previsão').getRange('A18').getValue()), /jan\/2027/);
+  assert.match(String(sheet(env, 'Previsão').getRange('A19').getValue()), /jan\/2027/);
 
-  // novo sync preserva categoria, ignorados e o mês escolhido
+  // novo sync preserva categorias, marcas e o mês escolhido
   env.ctx.sincronizarAgora();
   const rows = txRows(env);
   assert.equal(rows.find((r) => r[11] === 'o1')[5], 'Transferência interna');
-  assert.equal(sheet(env, 'Recorrentes').getRange('G5').getValue(), true); // ignorado continua
-  assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'jan/2027'); // escolha mantida
+  assert.equal(rows.find((r) => r[11] === 'r3')[5], 'De outra pessoa');
+  assert.equal(rows.find((r) => r[11] === 'r2')[5], ''); // só o Pix marcado, não os outros aluguéis
+  assert.equal(env.ss.getRangeByName('PREV_MES').getValue(), 'jan/2027');
 });
 
-test('parcela marcada como de outra pessoa sai de todos os meses e pode ser reativada', () => {
+test('parcela de outra pessoa sai de todos os meses; compra à vista marca só ela', () => {
   const env = setup();
   env.ctx.salvarConfiguracao(form());
+  userEdit(env, 'Previsão', 'B4', 'dez/2026');
   const prev = sheet(env, 'Previsão');
-  const total0 = env.ss.getRangeByName('PREV_TOTAL').getValue();
-  const inst = prev.getRange('A20:G21').getValues();
-  assert.deepEqual(inst.map((r) => [r[1], r[2], r[5]]), [['TV 2/10', 100, false], ['Sofá 1/3', 60, false]]);
-  assert.ok(inst[0][6], 'chave da compra na coluna oculta');
-  assert.match(String(prev.getRange('A18').getValue()), /R\$ 160,00 \(2 parcelas\)/);
+  const total0 = total(env);
+  assert.deepEqual(itemRows(env).map((r) => [r[1], r[2]]),
+    [['Sofá 1/3', 60], ['TV 2/10', 100], ['Compra pendente', 45], ['Compra', 300]]);
+  assert.ok(itemRows(env).every((r) => r[6]), 'chave na coluna oculta');
 
-  userEdit(env, 'Previsão', 'F20', true); // a TV é de outra pessoa
-  assert.equal(env.ss.getRangeByName('PREV_TOTAL').getValue(), Math.round((total0 - 100) * 100) / 100);
-  assert.match(String(prev.getRange('A18').getValue()), /R\$ 60,00 \(1 parcela\) · R\$ 100,00 de outras pessoas/);
+  userEdit(env, 'Previsão', `F${itemRow(env, 'TV 2/10')}`, true); // a TV é de outra pessoa
+  assert.equal(total(env), r2(total0 - 100));
+  assert.match(String(prev.getRange('A19').getValue()), /R\$ 405,00 \(3 itens\) · R\$ 100,00 de outras pessoas/);
   const tv = txRows(env).filter((r) => /^TV/.test(r[1]));
   assert.deepEqual(tv.map((r) => [r[5], r[6]]), [['De outra pessoa', 'de outra pessoa'], ['De outra pessoa', 'de outra pessoa']]);
+
+  userEdit(env, 'Previsão', `F${itemRow(env, 'Compra')}`, true); // compra à vista: só ela
+  assert.equal(total(env), r2(total0 - 100 - 300));
+  assert.equal(txRows(env).filter((r) => r[5] === 'De outra pessoa').length, 3);
+
   // vale também para janeiro (parcela 3/10)
   userEdit(env, 'Previsão', 'B4', 'jan/2027');
-  assert.equal(prev.getRange('F20').getValue(), true);
-  assert.match(String(prev.getRange('A18').getValue()), /R\$ 0,00 \(0 parcelas\) · R\$ 100,00 de outras pessoas/);
+  assert.equal(prev.getRange(`F${itemRow(env, 'TV 3/10')}`).getValue(), true);
+  assert.match(String(prev.getRange('A19').getValue()), /R\$ 0,00 \(0 itens\) · R\$ 100,00 de outras pessoas/);
   // sobrevive a um novo sync
   env.ctx.sincronizarAgora();
-  assert.equal(prev.getRange('F20').getValue(), true);
+  assert.equal(prev.getRange(`F${itemRow(env, 'TV 3/10')}`).getValue(), true);
   // desmarcar reativa todas as parcelas
-  userEdit(env, 'Previsão', 'F20', false);
+  userEdit(env, 'Previsão', `F${itemRow(env, 'TV 3/10')}`, false);
   assert.ok(txRows(env).filter((r) => /^TV/.test(r[1])).every((r) => r[5] === '' && r[6] === 'gasto'));
   userEdit(env, 'Previsão', 'B4', 'dez/2026');
-  assert.equal(env.ss.getRangeByName('PREV_TOTAL').getValue(), total0);
+  userEdit(env, 'Previsão', `F${itemRow(env, 'Compra')}`, false);
+  assert.equal(total(env), total0);
 });
 
 test('pendente que some da origem é removida; histórico antigo fica', () => {
