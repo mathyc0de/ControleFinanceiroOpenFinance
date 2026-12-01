@@ -267,6 +267,18 @@ function itemWarnings(item, accountCount, nowIso) {
   return out;
 }
 
+/**
+ * Cartão com limite usado e nenhuma transação: a instituição não está repassando os
+ * lançamentos pelo Open Finance (visto com um cartão real: saldo > 0, zero transações e zero faturas).
+ */
+function accountWarnings(a, txCount) {
+  if (a && a.type === 'CREDIT' && txCount === 0 && Number(a.balance) > 0) {
+    return ['o banco informa ' + brl(Number(a.balance)) + ' de limite usado, mas não enviou nenhuma compra ' +
+      'pelo Open Finance; os itens deste cartão não aparecem nas faturas'];
+  }
+  return [];
+}
+
 function normalizeAccount(itemId, a) {
   var cd = a.creditData || {};
   return {
@@ -660,7 +672,7 @@ if (typeof module !== 'undefined' && module.exports) {
     todayLocal: todayLocal, monthAdd: monthAdd, monthLabel: monthLabel,
     parseMonthLabel: parseMonthLabel, parseItemIds: parseItemIds, invalidItemIds: invalidItemIds,
     counterpartyOf: counterpartyOf, normalizePluggyTx: normalizePluggyTx, normalizeBill: normalizeBill,
-    bankLabel: bankLabel, itemWarnings: itemWarnings,
+    bankLabel: bankLabel, itemWarnings: itemWarnings, accountWarnings: accountWarnings,
     normalizeAccount: normalizeAccount, mergeTransactions: mergeTransactions, mergeBills: mergeBills,
     classifyTx: classifyTx, classifyAll: classifyAll, makeCycle: makeCycle,
     cycleFromBills: cycleFromBills, cardCycles: cardCycles, billView: billView, itemKey: itemKey, remainingMonthFraction: remainingMonthFraction,

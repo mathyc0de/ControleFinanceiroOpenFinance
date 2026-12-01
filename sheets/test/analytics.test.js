@@ -288,6 +288,13 @@ test('avisos de item: status, consentimento, sem contas e dados parados', () => 
   assert.deepEqual(A.itemWarnings({ ...ok, status: 'UPDATING' }, 2, now), []);
 });
 
+test('cartão com limite usado e nenhuma transação vira aviso', () => {
+  assert.match(A.accountWarnings({ type: 'CREDIT', balance: 300 }, 0)[0], /não enviou nenhuma compra/);
+  assert.equal(A.accountWarnings({ type: 'CREDIT', balance: 300 }, 5).length, 0);
+  assert.equal(A.accountWarnings({ type: 'CREDIT', balance: 0 }, 0).length, 0);
+  assert.equal(A.accountWarnings({ type: 'BANK', balance: 300 }, 0).length, 0);
+});
+
 test('nome do banco para avisos', () => {
   const id = '12345678-aaaa-bbbb-cccc-dddddddddddd';
   assert.equal(A.bankLabel(id, { connector: { name: 'MeuPluggy' } }, [{ name: 'Banco Exemplo S.A. - IP' }]), 'Banco Exemplo S.A.');

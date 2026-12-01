@@ -427,6 +427,17 @@ test('conta com erro não derruba as outras contas do mesmo banco', () => {
   assert.ok(!txRows(env).some((r) => r.includes('card')));
 });
 
+test('cartão sem nenhuma transação, com limite usado, vira aviso', () => {
+  const ds = dataset();
+  ds.accounts[ITEM].push({ id: 'card2', type: 'CREDIT', subtype: 'CREDIT_CARD', name: 'Exemplo', balance: 300, creditData: {} });
+  const env = loadProject({ dataset: ds, now: NOW });
+  env.ctx.onOpen();
+  lastEnv = env;
+  const res = env.ctx.salvarConfiguracao(form());
+  assert.equal(res.status, 'partial');
+  assert.match(res.errors.join(), /Banco X, Cartão · Exemplo: .*não enviou nenhuma compra/);
+});
+
 test('remover credenciais limpa propriedades e gatilho', () => {
   const env = setup();
   env.ctx.salvarConfiguracao(form());

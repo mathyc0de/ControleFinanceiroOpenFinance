@@ -248,6 +248,9 @@ function runSync_(creds) {
           // uma conta com erro não derruba as outras do mesmo banco
           try {
             var txs = client.transactions(a.id);
+            accountWarnings(a, txs.length).forEach(function (w) {
+              errors.push(label + ', ' + accountLabel_(a.type, a.name) + ': ' + w + '.');
+            });
             if (a.type === 'CREDIT') {
               try {
                 client.bills(a.id).forEach(function (b) { bills.push(normalizeBill(a.id, b)); });
