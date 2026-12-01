@@ -149,31 +149,35 @@ function refreshKindForRows_(sh, firstRow, numRows) {
 }
 
 /**
- * Marca (on=true) ou desmarca como "De outra pessoa" os itens indicados por `itemKey`:
- * numa compra parcelada, TODAS as parcelas; senão, só a transação. Desmarcar só limpa
- * o que estava com essa categoria (não apaga outras escolhas do usuário).
+ * Aplica marcações "De outra pessoa" num passo só: `marks` = { itemKey: true|false }.
+ * Numa compra parcelada a chave cobre TODAS as parcelas; senão, só a transação.
+ * Desmarcar só limpa o que estava com essa categoria (não apaga outras escolhas).
+ * Lê a aba Transações uma vez e grava "Minha categoria" + "Tipo" de uma vez.
+ * Devolve { changed, txs } — txs já reclassificadas, para renderizar sem reler.
  */
-function setThirdPartyItems_(ss, keys, on) {
+function applyThirdPartyMarks_(ss, marks) {
   var sh = sheet_(ss, SHEET.TX);
   var last = sh.getLastRow();
-  if (last < 2 || !keys.length) return 0;
-  var want = {};
-  keys.forEach(function (k) { want[k] = true; });
+  if (last < 2) return { changed: 0, txs: [] };
   var values = sh.getRange(2, 1, last - 1, TX_NCOLS).getValues();
   var changed = 0;
-  var cats = values.map(function (row) {
+  var txs = [];
+  var out = values.map(function (row) {
     var cur = String(row[TX_COL.USER_CATEGORY - 1] || '');
-    if (!row[11]) return [cur];
-    if (!want[itemKey(rowToTx_(row))]) return [cur];
-    var next = on ? THIRD_PARTY_USER_CATEGORY : (cur === THIRD_PARTY_USER_CATEGORY ? '' : cur);
+    if (!row[11] || !row[17]) return [cur, row[TX_COL.KIND - 1]];
+    var tx = rowToTx_(row);
+    var mark = marks[itemKey(tx)];
+    var next = cur;
+    if (mark === true) next = THIRD_PARTY_USER_CATEGORY;
+    else if (mark === false && cur === THIRD_PARTY_USER_CATEGORY) next = '';
     if (next !== cur) changed++;
-    return [next];
+    tx.userCategory = next;
+    var c = classifyTx(tx);
+    txs.push(c);
+    return [next, KIND_LABEL[c.kind] || c.kind];
   });
-  if (changed) {
-    sh.getRange(2, TX_COL.USER_CATEGORY, values.length, 1).setValues(cats);
-    refreshKindForRows_(sh, 2, values.length);
-  }
-  return changed;
+  if (changed) sh.getRange(2, TX_COL.USER_CATEGORY, out.length, 2).setValues(out);
+  return { changed: changed, txs: txs };
 }
 
 // ------------------------------------------------------------------ tabelas ocultas

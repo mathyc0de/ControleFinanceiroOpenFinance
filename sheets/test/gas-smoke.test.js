@@ -75,6 +75,7 @@ const itemRows = (env) => sheet(env, 'Previsão').getRange('A21:G40').getValues(
 const itemRow = (env, desc) => 21 + itemRows(env).findIndex((r) => r[1] === desc);
 const total = (env) => env.ss.getRangeByName('PREV_TOTAL').getValue();
 const r2 = (x) => Math.round(x * 100) / 100;
+const applyMarks = (env) => userEdit(env, 'Previsão', 'F19', true);
 
 test('planilha nova se monta sozinha no onOpen', () => {
   const env = setup();
@@ -206,6 +207,7 @@ test('edições do usuário recalculam e são preservadas no próximo sync', () 
 
   // o aluguel deste mês foi pago para outra pessoa: Pix marcado sai da conta
   userEdit(env, 'Previsão', `F${itemRow(env, 'Transferência enviada pelo Pix|Imobiliaria')}`, true);
+  applyMarks(env);
   assert.equal(total(env), r2(total0 - 510 - 1500));
   assert.match(String(sheet(env, 'Previsão').getRange('A19').getValue()), /R\$ 1\.500,00 de outras pessoas/);
 
@@ -238,12 +240,14 @@ test('parcela de outra pessoa sai de todos os meses; compra à vista marca só e
   assert.ok(itemRows(env).every((r) => r[6]), 'chave na coluna oculta');
 
   userEdit(env, 'Previsão', `F${itemRow(env, 'TV 2/10')}`, true); // a TV é de outra pessoa
+  applyMarks(env);
   assert.equal(total(env), r2(total0 - 100));
   assert.match(String(prev.getRange('A19').getValue()), /R\$ 405,00 \(3 itens\) · R\$ 100,00 de outras pessoas/);
   const tv = txRows(env).filter((r) => /^TV/.test(r[1]));
   assert.deepEqual(tv.map((r) => [r[5], r[6]]), [['De outra pessoa', 'de outra pessoa'], ['De outra pessoa', 'de outra pessoa']]);
 
   userEdit(env, 'Previsão', `F${itemRow(env, 'Compra')}`, true); // compra à vista: só ela
+  applyMarks(env);
   assert.equal(total(env), r2(total0 - 100 - 300));
   assert.equal(txRows(env).filter((r) => r[5] === 'De outra pessoa').length, 3);
 
@@ -256,10 +260,44 @@ test('parcela de outra pessoa sai de todos os meses; compra à vista marca só e
   assert.equal(prev.getRange(`F${itemRow(env, 'TV 3/10')}`).getValue(), true);
   // desmarcar reativa todas as parcelas
   userEdit(env, 'Previsão', `F${itemRow(env, 'TV 3/10')}`, false);
+  applyMarks(env);
   assert.ok(txRows(env).filter((r) => /^TV/.test(r[1])).every((r) => r[5] === '' && r[6] === 'gasto'));
   userEdit(env, 'Previsão', 'B4', 'dez/2026');
   userEdit(env, 'Previsão', `F${itemRow(env, 'Compra')}`, false);
+  applyMarks(env);
   assert.equal(total(env), total0);
+});
+
+test('caixas são marcadas em lote e aplicadas de uma vez', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  userEdit(env, 'Previsão', 'B4', 'dez/2026');
+  const prev = sheet(env, 'Previsão');
+  const total0 = total(env);
+  assert.equal(prev.getRange('E19').getValue(), 'Aplicar marcações →');
+  userEdit(env, 'Previsão', `F${itemRow(env, 'TV 2/10')}`, true);
+  userEdit(env, 'Previsão', `F${itemRow(env, 'Sofá 1/3')}`, true);
+  // nada recalculado ainda: só sinaliza a pendência
+  assert.equal(total(env), total0);
+  assert.equal(prev.getRange('E19').getValue(), '⏳ Aplicar marcações →');
+  assert.ok(txRows(env).every((r) => r[5] === ''));
+  applyMarks(env);
+  assert.equal(total(env), r2(total0 - 160));
+  assert.equal(prev.getRange('E19').getValue(), 'Aplicar marcações →');
+  assert.equal(prev.getRange('F19').getValue(), false); // a caixa "Aplicar" volta a ficar desmarcada
+  assert.equal(txRows(env).filter((r) => r[5] === 'De outra pessoa').length, 3); // TV 2/10, 3/10 e sofá
+});
+
+test('marcação pendente não se perde ao trocar o mês nem ao sincronizar', () => {
+  const env = setup();
+  env.ctx.salvarConfiguracao(form());
+  userEdit(env, 'Previsão', 'B4', 'dez/2026');
+  userEdit(env, 'Previsão', `F${itemRow(env, 'TV 2/10')}`, true);
+  userEdit(env, 'Previsão', 'B4', 'jan/2027'); // troca de mês aplica antes de redesenhar
+  assert.equal(sheet(env, 'Previsão').getRange(`F${itemRow(env, 'TV 3/10')}`).getValue(), true);
+  userEdit(env, 'Previsão', `F${itemRow(env, 'TV 3/10')}`, false);
+  env.ctx.sincronizarAgora(); // sync também aplica
+  assert.ok(txRows(env).filter((r) => /^TV/.test(r[1])).every((r) => r[5] === ''));
 });
 
 test('pendente que some da origem é removida; histórico antigo fica', () => {

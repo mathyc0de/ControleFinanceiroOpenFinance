@@ -10,6 +10,8 @@ function loadData_(ss) {
 function renderAll(ss, data) {
   ss = ss || SpreadsheetApp.getActive();
   ensureSheets(ss);
+  // marcações pendentes da lista não se perdem ao redesenhar (sync, Recalcular)
+  if (applyThirdPartyMarks_(ss, readListMarks_(ss)).changed) data = null;
   data = data || loadData_(ss);
   var today = todayLocal();
   renderForecast_(ss, data, today);
@@ -102,6 +104,8 @@ function renderForecast_(ss, data, today) {
     fc.itemsCount + (fc.itemsCount === 1 ? ' item' : ' itens') + ')';
   if (fc.thirdPartyTotal) title += ' · ' + brl(fc.thirdPartyTotal) + ' de outras pessoas, fora da conta';
   sh.getRange(FC.ITEM_TITLE_ROW, 1).setValue(title);
+  sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_IDLE);
+  sh.getRange(FC.APPLY).setValue(false);
   var items = fc.items.slice(0, FC.ITEM_MAX).map(function (t) {
     return [localDateCell_(t.localDate), t.description, t.value, itemOrigin_(t),
       categoryPt(t.pluggyCategory), t.thirdParty, t.key];

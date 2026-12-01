@@ -20,6 +20,7 @@ var FC = {
   INPUT_LABELS: [['Mês'], ['Salário líquido mensal'], ['Estimar compras futuras no cartão'],
     ['Estimar gastos futuros na conta (Pix, débito)']],
   ITEM_HEADERS: ['Data', 'Descrição', 'Valor', 'Origem', 'Categoria', 'É de outra pessoa?', 'chave'],
+  APPLY: 'F19', APPLY_LABEL: 'E19', APPLY_IDLE: 'Aplicar marcações →', APPLY_PENDING: '⏳ Aplicar marcações →',
 };
 // Resumo
 var SM = {
@@ -108,11 +109,20 @@ function setupItemsSection_(sh) {
   sh.getRange(FC.ITEM_ROW - 1, 6).setNote('Marque o que é de outra pessoa que te reembolsa: sai da previsão e ' +
     'dos gastos. Numa parcela, vale para a compra inteira (todas as parcelas); fica como "De outra pessoa" ' +
     'em Minha categoria, na aba Transações.');
+  setupApplyButton_(sh);
   sh.getRange(FC.ITEM_ROW, 1, FC.ITEM_MAX, 1).setNumberFormat(DATE_FMT);
   sh.getRange(FC.ITEM_ROW, 3, FC.ITEM_MAX, 1).setNumberFormat(CURRENCY_FMT);
   sh.getRange(FC.ITEM_ROW, 4, FC.ITEM_MAX, 1).setNumberFormat('@');
   sh.setColumnWidth(6, 150);
   sh.hideColumns(7);
+}
+
+/** Caixa "Aplicar marcações": as caixas da lista são marcadas em lote e aplicadas aqui. */
+function setupApplyButton_(sh) {
+  sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_IDLE).setHorizontalAlignment('right').setFontWeight('bold')
+    .setNote('Marque quantas caixas quiser na lista e depois marque esta para aplicar tudo de uma vez. ' +
+      'Mudar o mês, o salário ou as opções também aplica o que estiver pendente.');
+  sh.getRange(FC.APPLY).insertCheckboxes().setValue(false);
 }
 
 /**
@@ -137,6 +147,7 @@ function repairLayout_(ss) {
       fc.getRange(FC.LINES_ROW, 2, FC.LINES_MAX, 1).setNumberFormat(CURRENCY_FMT);
       setupItemsSection_(fc);
     }
+    if (fc.getRange(FC.APPLY_LABEL).getValue() === '') setupApplyButton_(fc);
     fc.setConditionalFormatRules(forecastRules_(fc));
   }
   var tx = ss.getSheetByName(SHEET.TX);

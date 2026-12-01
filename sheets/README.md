@@ -45,6 +45,10 @@ conta e dos gastos, mas continua na conferência da fatura, porque está nela de
 - numa **parcela**, a caixa marca a compra inteira, com todas as parcelas, em todos os meses;
 - numa **compra à vista ou num Pix**, marca só aquele item.
 
+As caixas funcionam **em lote**: marque quantas quiser (a linha fica riscada na hora) e depois marque
+**Aplicar marcações →**, ao lado do título da lista. Trocar o mês, o salário ou as opções, sincronizar e
+Recalcular também aplicam o que estiver pendente.
+
 A marca fica salva como **De outra pessoa** em "Minha categoria", na aba Transações. Lá também existe
 **Transferência interna**, que tira um item dos gastos.
 

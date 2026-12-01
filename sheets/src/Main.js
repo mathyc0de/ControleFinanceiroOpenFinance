@@ -36,7 +36,7 @@ function onOpen() {
   }
 }
 
-/** Recalcula ao mudar mês, salário, opções, "É de outra pessoa?" ou "Minha categoria" (sem rede). */
+/** Recalcula ao mudar mês, salário, opções, "Aplicar marcações" ou "Minha categoria" (sem rede). */
 function onEdit(e) {
   if (!e || !e.range) return;
   try {
@@ -46,9 +46,12 @@ function onEdit(e) {
     var r = e.range;
     if (name === SHEET.FORECAST) {
       if ([NAMED.MONTH, NAMED.SALARY, NAMED.CARD_ESTIMATE, NAMED.BANK_OTHER].some(function (n) { return touches_(r, ss.getRangeByName(n)); })) {
-        renderForecast_(ss, loadData_(ss), todayLocal());
+        applyMarksAndRender_(ss);
+      } else if (touches_(r, sh.getRange(FC.APPLY))) {
+        if (sh.getRange(FC.APPLY).getValue() === true) applyMarksAndRender_(ss);
       } else if (r.getColumn() <= 6 && r.getLastColumn() >= 6 && r.getLastRow() >= FC.ITEM_ROW) {
-        toggleThirdPartyFromForecast_(ss, sh, r);
+        // marcação em lote: só sinaliza (a linha já fica riscada pela formatação condicional)
+        sh.getRange(FC.APPLY_LABEL).setValue(FC.APPLY_PENDING);
       }
     } else if (name === SHEET.SUMMARY) {
       if (touches_(r, ss.getRangeByName(NAMED.SUMMARY_MONTH))) renderSummary_(ss, loadData_(ss), todayLocal());
@@ -69,21 +72,28 @@ function onEdit(e) {
   }
 }
 
-/** Checkbox "É de outra pessoa?" na lista "Gastos do mês" da Previsão. */
-function toggleThirdPartyFromForecast_(ss, sh, r) {
-  var first = Math.max(FC.ITEM_ROW, r.getRow());
-  var vals = sh.getRange(first, 6, r.getLastRow() - first + 1, 2).getValues();
-  var on = [];
-  var off = [];
-  vals.forEach(function (v) {
-    if (v[1]) (v[0] === true ? on : off).push(String(v[1]));
+/** Marcações "É de outra pessoa?" da lista da Previsão: { itemKey: true|false }. */
+function readListMarks_(ss) {
+  var sh = ss.getSheetByName(SHEET.FORECAST);
+  var marks = {};
+  if (!sh) return marks;
+  sh.getRange(FC.ITEM_ROW, 6, FC.ITEM_MAX, 2).getValues().forEach(function (v) {
+    if (v[1]) marks[String(v[1])] = v[0] === true;
   });
-  if (on.length) setThirdPartyItems_(ss, on, true);
-  if (off.length) setThirdPartyItems_(ss, off, false);
-  var data = loadData_(ss);
+  return marks;
+}
+
+/**
+ * Aplica as marcações pendentes da lista (em lote) e recalcula a Previsão. O Resumo
+ * (com gráficos, mais lento) só é refeito se alguma marcação mudou de fato.
+ */
+function applyMarksAndRender_(ss) {
   var today = todayLocal();
+  var res = applyThirdPartyMarks_(ss, readListMarks_(ss));
+  var data = { txs: res.txs, bills: readBills_(ss) };
   renderForecast_(ss, data, today);
-  renderSummary_(ss, data, today);
+  if (res.changed) renderSummary_(ss, data, today);
+  return res.changed;
 }
 
 function touches_(a, b) {
