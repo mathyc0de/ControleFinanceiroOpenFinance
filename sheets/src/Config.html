@@ -92,7 +92,9 @@
           if (!it.ok) return '<div class="item err">✗ <code>' + esc(it.itemId) + '</code><br>' + esc(it.error) + '</div>';
           return '<div class="item"><span class="ok">✓ ' + esc(it.connector) + '</span> · ' + esc(it.status) +
             (it.lastUpdatedAt ? ' · atualizado em ' + esc(new Date(it.lastUpdatedAt).toLocaleString('pt-BR')) : '') +
-            '<br>' + esc(it.accounts.join(', ') || 'nenhuma conta') + '</div>';
+            '<br>' + esc(it.accounts.join(', ') || 'nenhuma conta') +
+            (it.warnings && it.warnings.length ? '<br><span class="err">⚠ ' + esc(it.warnings.join('; ')) + '</span>' : '') +
+            '</div>';
         }).join('');
       }).withFailureHandler(fail).testarConexao(form());
     });

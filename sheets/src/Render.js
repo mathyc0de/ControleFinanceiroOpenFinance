@@ -30,6 +30,11 @@ function statusLine_(ss) {
     var upd = Object.keys(items).map(function (k) { return items[k].lastUpdatedAt; }).filter(Boolean).sort();
     if (upd.length) text += ' · dados do Meu Pluggy de ' + fmt(upd[0]);
   } catch (e) { /* log antigo/inválido */ }
+  // avisos do último sync ficam visíveis (o sync automático não abre alerta)
+  if (log.errors) {
+    var warn = String(log.errors);
+    text += ' · ⚠ ' + (warn.length > 300 ? warn.slice(0, 299) + '…' : warn);
+  }
   return text;
 }
 

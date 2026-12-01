@@ -164,7 +164,7 @@ function normalizePluggyTx(t, account) {
     accountType: account.type,
     dateIso: t.date,
     description: t.description || '',
-    amount: Number(t.amount),
+    amount: amountInAccountCurrency(t),
     status: t.status || 'POSTED',
     pluggyCategory: t.category || '',
     userCategory: '',
@@ -175,6 +175,19 @@ function normalizePluggyTx(t, account) {
     purchaseDate: cc.purchaseDate || '',
     counterparty: counterpartyOf(t),
   };
+}
+
+/**
+ * Valor na moeda da conta. Numa compra em moeda estrangeira, `amount` vem na moeda
+ * da compra (ex.: 20 com currencyCode USD) e o valor em reais que vai para a fatura
+ * vem em `amountInAccountCurrency`.
+ */
+function amountInAccountCurrency(t) {
+  var converted = t.amountInAccountCurrency;
+  if (converted !== null && converted !== undefined && converted !== '' && isFinite(Number(converted))) {
+    return Number(converted);
+  }
+  return Number(t.amount);
 }
 
 /** "Loja X 2/10" -> "Loja X" */
@@ -204,6 +217,54 @@ function normalizeBill(accountId, b) {
     totalAmount: Number(b.totalAmount || 0),
     minimumPayment: Number(b.minimumPaymentAmount || 0),
   };
+}
+
+/**
+ * Nome do banco para avisos: o da conta corrente (o do cartão costuma ser o produto,
+ * ex. "Platinum"), senão o de qualquer conta, senão o do conector, senão o início do itemId.
+ */
+function bankLabel(itemId, item, accounts) {
+  var named = (accounts || []).filter(function (a) { return a && a.name; });
+  var acc = named.filter(function (a) { return a.type === 'BANK'; })[0] || named[0];
+  if (acc) return String(acc.name).split(' - ')[0].trim();
+  var conn = ((item || {}).connector || {}).name;
+  if (conn && conn !== 'MeuPluggy') return conn;
+  return 'Banco ' + String(itemId).slice(0, 8) + '…';
+}
+
+var ITEM_STALE_DAYS = 3;
+
+/**
+ * Problemas de um item que deixariam o banco sem dados (ou com dados velhos) sem
+ * nenhum erro de HTTP: status ruim, última atualização falhou, nenhuma conta
+ * compartilhada, consentimento vencido, dados parados há dias.
+ */
+function itemWarnings(item, accountCount, nowIso) {
+  item = item || {};
+  var out = [];
+  var status = item.status || '';
+  var detail = (item.error && (item.error.message || item.error.code)) || item.executionStatus || '';
+  if (status === 'OUTDATED') {
+    out.push('a última atualização no Meu Pluggy falhou' + (detail ? ' (' + detail + ')' : '') +
+      '; os dados podem estar desatualizados');
+  } else if (status && status !== 'UPDATED' && status !== 'UPDATING') {
+    out.push('está com status ' + status + (detail ? ' (' + detail + ')' : '') +
+      ' no Meu Pluggy (pode precisar renovar o consentimento)');
+  }
+  var now = new Date(nowIso).getTime();
+  if (item.consentExpiresAt && new Date(item.consentExpiresAt).getTime() < now) {
+    out.push('o consentimento venceu em ' + String(item.consentExpiresAt).slice(0, 10) + '; renove no Meu Pluggy');
+  }
+  if (accountCount === 0) {
+    out.push('nenhuma conta compartilhada; confira no Meu Pluggy se o banco está conectado e autorizado');
+  }
+  if (item.lastUpdatedAt && status === 'UPDATED') {
+    var days = (now - new Date(item.lastUpdatedAt).getTime()) / 86400000;
+    if (days > ITEM_STALE_DAYS) {
+      out.push('sem atualização no Meu Pluggy desde ' + String(item.lastUpdatedAt).slice(0, 10));
+    }
+  }
+  return out;
 }
 
 function normalizeAccount(itemId, a) {
@@ -599,6 +660,7 @@ if (typeof module !== 'undefined' && module.exports) {
     todayLocal: todayLocal, monthAdd: monthAdd, monthLabel: monthLabel,
     parseMonthLabel: parseMonthLabel, parseItemIds: parseItemIds, invalidItemIds: invalidItemIds,
     counterpartyOf: counterpartyOf, normalizePluggyTx: normalizePluggyTx, normalizeBill: normalizeBill,
+    bankLabel: bankLabel, itemWarnings: itemWarnings,
     normalizeAccount: normalizeAccount, mergeTransactions: mergeTransactions, mergeBills: mergeBills,
     classifyTx: classifyTx, classifyAll: classifyAll, makeCycle: makeCycle,
     cycleFromBills: cycleFromBills, cardCycles: cardCycles, billView: billView, itemKey: itemKey, remainingMonthFraction: remainingMonthFraction,

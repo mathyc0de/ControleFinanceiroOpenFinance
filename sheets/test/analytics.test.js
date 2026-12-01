@@ -258,6 +258,44 @@ test('normaliza transação da Pluggy e o favorecido', () => {
   assert.deepEqual([card.billMonth, card.installmentNumber, card.totalInstallments], ['2027-01', 2, 12]);
 });
 
+test('compra em moeda estrangeira usa o valor na moeda da conta', () => {
+  const raw = {
+    id: 'fx', date: '2026-11-08T12:00:00.000Z', description: 'Assinatura Exemplo', amount: 20,
+    currencyCode: 'USD', amountInAccountCurrency: 110.5, status: 'POSTED', category: 'Services',
+    creditCardMetadata: { paymentType: 'CASH', billForecastDate: '2026-12' },
+  };
+  assert.equal(A.normalizePluggyTx(raw, { id: 'c', type: 'CREDIT' }).amount, 110.5);
+  // sem conversão (compra em reais): continua usando amount
+  const brl = { ...raw, currencyCode: 'BRL', amount: 42, amountInAccountCurrency: null };
+  assert.equal(A.normalizePluggyTx(brl, { id: 'c', type: 'CREDIT' }).amount, 42);
+  const semCampo = { ...brl };
+  delete semCampo.amountInAccountCurrency;
+  assert.equal(A.normalizePluggyTx(semCampo, { id: 'c', type: 'CREDIT' }).amount, 42);
+});
+
+test('avisos de item: status, consentimento, sem contas e dados parados', () => {
+  const now = '2026-11-20T15:00:00Z';
+  const ok = { status: 'UPDATED', executionStatus: 'SUCCESS', lastUpdatedAt: '2026-11-20T10:00:00Z',
+    consentExpiresAt: '2027-11-20T00:00:00Z' };
+  assert.deepEqual(A.itemWarnings(ok, 2, now), []);
+  assert.match(A.itemWarnings({ ...ok, status: 'OUTDATED', executionStatus: 'ERROR' }, 2, now)[0], /falhou \(ERROR\)/);
+  assert.match(A.itemWarnings({ ...ok, status: 'LOGIN_ERROR', error: { message: 'Consentimento revogado' } }, 2, now)[0],
+    /LOGIN_ERROR \(Consentimento revogado\)/);
+  assert.match(A.itemWarnings({ ...ok, consentExpiresAt: '2026-11-01T00:00:00Z' }, 2, now)[0], /consentimento venceu em 2026-11-01/);
+  assert.match(A.itemWarnings(ok, 0, now)[0], /nenhuma conta/);
+  assert.match(A.itemWarnings({ ...ok, lastUpdatedAt: '2026-11-10T00:00:00Z' }, 2, now)[0], /desde 2026-11-10/);
+  // atualizando agora: não é erro
+  assert.deepEqual(A.itemWarnings({ ...ok, status: 'UPDATING' }, 2, now), []);
+});
+
+test('nome do banco para avisos', () => {
+  const id = '12345678-aaaa-bbbb-cccc-dddddddddddd';
+  assert.equal(A.bankLabel(id, { connector: { name: 'MeuPluggy' } }, [{ name: 'Banco Exemplo S.A. - IP' }]), 'Banco Exemplo S.A.');
+  assert.equal(A.bankLabel(id, {}, [{ type: 'CREDIT', name: 'Platinum' }, { type: 'BANK', name: 'Banco Z - IP' }]), 'Banco Z');
+  assert.equal(A.bankLabel(id, { connector: { name: 'MeuPluggy' } }, []), 'Banco 12345678…');
+  assert.equal(A.bankLabel(id, { connector: { name: 'Banco Y' } }, []), 'Banco Y');
+});
+
 test('mescla preserva "Minha categoria", histórico e remove pendentes que sumiram', () => {
   const existing = [
     { id: 'a', accountId: 'x', status: 'POSTED', dateIso: '2026-11-01', userCategory: 'Lazer', amount: 1 },

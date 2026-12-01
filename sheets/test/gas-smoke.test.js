@@ -395,6 +395,38 @@ test('banco com erro não apaga dados e vira aviso', () => {
   assert.match(String(env.alerts[0][1]), /99999999/);
 });
 
+test('banco sem contas ou desatualizado aparece como aviso na planilha, mesmo no sync automático', () => {
+  const ds = dataset();
+  const other = '99999999-2222-3333-4444-555555555555';
+  ds.items[other] = { id: other, status: 'OUTDATED', executionStatus: 'ERROR', lastUpdatedAt: '2026-11-01T10:00:00Z',
+    connector: { name: 'MeuPluggy' } };
+  const env = loadProject({ dataset: ds, now: NOW });
+  env.ctx.onOpen();
+  lastEnv = env;
+  env.ctx.salvarConfiguracao(form());
+  env.userProps.set('PLUGGY_ITEM_IDS', `${ITEM},${other}`);
+  env.ctx.syncAgendado();  // status 'partial': não lança, e não há alerta
+  const status = String(sheet(env, 'Faturas').getRange('A2').getValue());
+  assert.match(status, /⚠ Banco 99999999…: a última atualização no Meu Pluggy falhou/);
+  assert.match(status, /nenhuma conta compartilhada/);
+  const test = env.ctx.testarConexao(form({ itemIds: `${ITEM},${other}` }));
+  assert.equal(test[0].warnings.length, 0);
+  assert.equal(test[1].warnings.length, 2);
+});
+
+test('conta com erro não derruba as outras contas do mesmo banco', () => {
+  const ds = dataset();
+  ds.failTxs = { card: true };
+  const env = loadProject({ dataset: ds, now: NOW });
+  env.ctx.onOpen();
+  lastEnv = env;
+  const res = env.ctx.salvarConfiguracao(form());
+  assert.equal(res.status, 'partial');
+  assert.match(res.errors.join(), /Banco X, conta .*falha simulada/);
+  assert.ok(txRows(env).some((r) => r.includes('bank')));
+  assert.ok(!txRows(env).some((r) => r.includes('card')));
+});
+
 test('remover credenciais limpa propriedades e gatilho', () => {
   const env = setup();
   env.ctx.salvarConfiguracao(form());

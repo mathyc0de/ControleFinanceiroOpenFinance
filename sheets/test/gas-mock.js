@@ -208,6 +208,7 @@ function fakePluggy(dataset, opts = {}) {
       if (u.pathname === '/bills') return json(200, { results: dataset.bills[u.searchParams.get('accountId')] || [] });
       if (u.pathname === '/v2/transactions') {
         const acc = u.searchParams.get('accountId');
+        if ((dataset.failTxs || {})[acc]) return json(400, { message: 'falha simulada' });
         const all = dataset.txs[acc] || [];
         const start = Number(u.searchParams.get('after') || 0);
         const page = all.slice(start, start + pageSize);

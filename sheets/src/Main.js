@@ -233,32 +233,39 @@ function runSync_(creds) {
     var accounts = [];
     var bills = [];
     var synced = {};
+    var nowIso = new Date().toISOString();
     creds.itemIds.forEach(function (itemId) {
+      var label = 'Banco ' + itemId.slice(0, 8) + '…';
       try {
         var item = client.item(itemId);
+        var accs = client.accounts(itemId);
+        label = bankLabel(itemId, item, accs);
+        var warnings = itemWarnings(item, accs.length, nowIso);
+        warnings.forEach(function (w) { errors.push(label + ': ' + w + '.'); });
         stats.items[itemId] = { status: item.status, lastUpdatedAt: item.lastUpdatedAt,
-          connector: (item.connector || {}).name || '' };
-        if (['UPDATED', 'UPDATING', 'OUTDATED'].indexOf(item.status) < 0) {
-          errors.push('Banco ' + itemId.slice(0, 8) + '… está com status ' + item.status +
-            ' no Meu Pluggy (pode precisar renovar o consentimento).');
-        }
-        client.accounts(itemId).forEach(function (a) {
-          var txs = client.transactions(a.id);
-          if (a.type === 'CREDIT') {
-            try {
-              client.bills(a.id).forEach(function (b) { bills.push(normalizeBill(a.id, b)); });
-            } catch (e) {
-              errors.push('Faturas do cartão ' + (a.name || '') + ': ' + e.message);
+          connector: (item.connector || {}).name || '', label: label, accounts: accs.length };
+        accs.forEach(function (a) {
+          // uma conta com erro não derruba as outras do mesmo banco
+          try {
+            var txs = client.transactions(a.id);
+            if (a.type === 'CREDIT') {
+              try {
+                client.bills(a.id).forEach(function (b) { bills.push(normalizeBill(a.id, b)); });
+              } catch (e) {
+                errors.push('Faturas do cartão ' + (a.name || '') + ': ' + e.message);
+              }
             }
+            accounts.push(normalizeAccount(itemId, a));
+            txs.forEach(function (t) { fetched.push(normalizePluggyTx(t, a)); });
+            synced[a.id] = true;
+            stats.transactions += txs.length;
+            stats.accounts += 1;
+          } catch (e) {
+            errors.push(label + ', conta ' + accountLabel_(a.type, a.name) + ': ' + e.message);
           }
-          accounts.push(normalizeAccount(itemId, a));
-          txs.forEach(function (t) { fetched.push(normalizePluggyTx(t, a)); });
-          synced[a.id] = true;
-          stats.transactions += txs.length;
-          stats.accounts += 1;
         });
       } catch (e) {
-        errors.push('Banco ' + itemId.slice(0, 8) + '…: ' + e.message);
+        errors.push(label + ': ' + e.message);
       }
     });
 
@@ -322,9 +329,10 @@ function testarConexao(form) {
       var item = client.item(id);
       var accs = client.accounts(id);
       return {
-        itemId: id, ok: true, connector: (item.connector || {}).name || '?', status: item.status,
+        itemId: id, ok: true, connector: bankLabel(id, item, accs), status: item.status,
         lastUpdatedAt: item.lastUpdatedAt || '',
         accounts: accs.map(function (a) { return accountLabel_(a.type, a.name); }),
+        warnings: itemWarnings(item, accs.length, new Date().toISOString()),
       };
     } catch (e) {
       return { itemId: id, ok: false, error: e.message };
