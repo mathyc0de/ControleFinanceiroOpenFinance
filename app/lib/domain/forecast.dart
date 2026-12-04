@@ -6,6 +6,7 @@ import 'cycles.dart';
 import 'dates.dart';
 import 'models.dart';
 import 'money.dart';
+import 'recurring.dart';
 
 /// Fração do mês que ainda falta depois de hoje (0 no último dia).
 double remainingMonthFraction(String month, String today) {
@@ -41,6 +42,8 @@ class BillView {
     required this.itemsTotal,
     required this.itemsCount,
     required this.ignoredTotal,
+    this.predicted = const [],
+    this.predictedTotal = 0,
   });
 
   final String billMonth;
@@ -70,10 +73,17 @@ class BillView {
   final double itemsTotal;
   final int itemsCount;
   final double ignoredTotal;
+
+  /// Recorrentes do cartão previstas nesta fatura (a real ainda não chegou).
+  final List<Recurring> predicted;
+
+  /// Soma das previstas (já incluída em [total]).
+  final double predictedTotal;
 }
 
 /// A fatura (de todos os cartões) que vence em `billMonth`: parcelas, outras compras
-/// já lançadas, estimativa do que ainda entra (se aberta), total oficial (se fechada) e os itens.
+/// já lançadas, estimativa do que ainda entra (se aberta), recorrentes previstas, total
+/// oficial (se fechada) e os itens.
 BillView billView(
   List<ClassifiedTx> txs,
   List<Bill> bills,
@@ -81,6 +91,7 @@ BillView billView(
   String today, {
   bool includeCardEstimate = true,
   int avgMonths = 3,
+  List<Recurring> recurrings = const [],
 }) {
   final card = txs.where((t) => t.isCard && t.kind == TxKind.expense).toList();
   final cycles = cardCycles(txs, bills);
@@ -92,6 +103,7 @@ BillView billView(
   final closed = ids.isNotEmpty && ids.every((id) => billMonth.compareTo(cycles[id]!.openBillMonth(today)) < 0);
   final closeDates = [for (final id in ids) cycles[id]!.close(billMonth)]..sort();
 
+  final cardRecurrings = recurrings.where((r) => r.isCard).toList();
   var est = 0.0;
   final parts = <String>[];
   if (includeCardEstimate) {
@@ -104,7 +116,13 @@ BillView billView(
       final past = [for (var i = 1; i <= avgMonths; i++) monthAdd(open, -i)];
       final avg =
           sumOf(
-            card.where((t) => t.accountId == id && !t.isInstallment && past.contains(t.billMonth)),
+            card.where(
+              (t) =>
+                  t.accountId == id &&
+                  !t.isInstallment &&
+                  past.contains(t.billMonth) &&
+                  !matchesAnyRecurring(t, cardRecurrings),
+            ),
             (t) => t.spend,
           ) /
           avgMonths;
@@ -115,6 +133,8 @@ BillView billView(
       );
     }
   }
+  final predicted = pendingCardRecurrings(txs, recurrings, cycles, billMonth, today);
+  final predictedTotal = round2(sumOf(predicted, (r) => r.amount));
   final official = bills.where((b) => b.billMonth == billMonth).toList();
   final items = _listItems(txs.where((t) => t.isCard && t.billMonth == billMonth));
   return BillView(
@@ -127,12 +147,14 @@ BillView billView(
     launched: launched,
     estimate: round2(est),
     estimateDetail: parts.join('; '),
-    total: round2(launched + est),
+    total: round2(launched + est + predictedTotal),
     officialTotal: official.isEmpty ? null : round2(sumOf(official, (b) => b.totalAmount)),
     items: items,
     itemsTotal: _ownTotal(items),
     itemsCount: items.where((t) => !t.isIgnored).length,
     ignoredTotal: _ignoredTotal(items),
+    predicted: predicted,
+    predictedTotal: predictedTotal,
   );
 }
 
@@ -145,6 +167,7 @@ Map<String, BillView> billViewsByCard(
   String today, {
   bool includeCardEstimate = true,
   int avgMonths = 3,
+  List<Recurring> recurrings = const [],
 }) {
   final ids = cardCycles(txs, bills).keys.toList()..sort();
   return {
@@ -156,6 +179,7 @@ Map<String, BillView> billViewsByCard(
         today,
         includeCardEstimate: includeCardEstimate,
         avgMonths: avgMonths,
+        recurrings: recurrings.where((r) => r.accountId == id).toList(),
       ),
   };
 }
@@ -182,6 +206,7 @@ class MonthForecast {
     required this.itemsTotal,
     required this.itemsCount,
     required this.ignoredTotal,
+    this.predicted = const [],
   });
 
   final String month;
@@ -197,7 +222,12 @@ class MonthForecast {
   final double itemsTotal;
   final int itemsCount;
   final double ignoredTotal;
+
+  /// Recorrentes previstas no mês (cartão e conta) cuja cobrança real ainda não chegou.
+  final List<Recurring> predicted;
 }
+
+String _names(List<Recurring> rs) => rs.map((r) => '${r.name} (${brl(r.amount)})').join(', ');
 
 /// Quanto sai em `target` ('YYYY-MM', mês-calendário de pagamento): o mês atual ou um
 /// mês futuro. Visão de caixa: o que sai da conta no mês.
@@ -208,6 +238,8 @@ class MonthForecast {
 /// 3. Mês atual: Pix/débitos já feitos na conta.
 /// 4. Estimativa do que ainda vai sair na conta: média mensal dos gastos da conta
 ///    nos últimos meses × fração do mês que falta.
+/// 5. Recorrentes previstas (cartão e conta) cuja cobrança real ainda não chegou; as
+///    transações que casam com recorrentes ficam fora das médias de 2 e 4.
 ///
 /// `items` lista tudo o que já está lançado (1 e 3), inclusive os "Não contar".
 MonthForecast forecastMonth(
@@ -219,12 +251,21 @@ MonthForecast forecastMonth(
   bool includeCardEstimate = true,
   bool includeBankOther = true,
   int avgMonths = 3,
+  List<Recurring> recurrings = const [],
 }) {
   final cur = monthOf(today);
   final lines = <ForecastLine>[];
 
   // 1–2. fatura do cartão que vence no mês (+ estimativa, se aberta)
-  final bv = billView(txs, bills, target, today, includeCardEstimate: includeCardEstimate, avgMonths: avgMonths);
+  final bv = billView(
+    txs,
+    bills,
+    target,
+    today,
+    includeCardEstimate: includeCardEstimate,
+    avgMonths: avgMonths,
+    recurrings: recurrings,
+  );
   final billNote = 'fatura que vence em ${monthLabel(target)}${bv.closed ? ' (fechada)' : ''}';
   lines
     ..add(
@@ -254,6 +295,17 @@ MonthForecast forecastMonth(
     );
   }
 
+  if (bv.predicted.isNotEmpty) {
+    lines.add(
+      ForecastLine(
+        label: 'Fatura do cartão — recorrentes previstas',
+        amount: bv.predictedTotal,
+        detail: '${_names(bv.predicted)}; ainda não lançadas na fatura',
+        estimate: true,
+      ),
+    );
+  }
+
   // 3. gastos na conta já feitos no mês
   bool bankDoneInMonth(ClassifiedTx t) => !t.isCard && t.month == target && t.localDate.compareTo(today) <= 0;
   final bankDone = txs.where((t) => bankDoneInMonth(t) && t.kind == TxKind.expense).toList();
@@ -269,10 +321,20 @@ MonthForecast forecastMonth(
   }
 
   // 4. estimativa do que ainda vai sair na conta
+  final bankRecurrings = recurrings.where((r) => r.isBank).toList();
   if (includeBankOther) {
     final pastM = [for (var j = 1; j <= avgMonths; j++) monthAdd(cur, -j)];
     final avgBank =
-        sumOf(txs.where((t) => !t.isCard && t.kind == TxKind.expense && pastM.contains(t.month)), (t) => t.spend) /
+        sumOf(
+          txs.where(
+            (t) =>
+                !t.isCard &&
+                t.kind == TxKind.expense &&
+                pastM.contains(t.month) &&
+                !matchesAnyRecurring(t, bankRecurrings),
+          ),
+          (t) => t.spend,
+        ) /
         avgMonths;
     final fracM = remainingMonthFraction(target, today);
     if (avgBank != 0 && fracM > 0) {
@@ -287,6 +349,19 @@ MonthForecast forecastMonth(
         ),
       );
     }
+  }
+
+  // 5. recorrentes da conta que ainda vão sair no mês
+  final bankPredicted = pendingBankRecurrings(txs, recurrings, target, today);
+  if (bankPredicted.isNotEmpty) {
+    lines.add(
+      ForecastLine(
+        label: 'Conta — recorrentes previstas',
+        amount: round2(sumOf(bankPredicted, (r) => r.amount)),
+        detail: '${_names(bankPredicted)}; ainda não saíram em ${monthLabel(target)}',
+        estimate: true,
+      ),
+    );
   }
 
   final items = stableSorted([...bv.items, ..._listItems(txs.where(bankDoneInMonth))], _byDateDesc);
@@ -307,5 +382,6 @@ MonthForecast forecastMonth(
     itemsTotal: _ownTotal(items),
     itemsCount: items.where((t) => !t.isIgnored).length,
     ignoredTotal: ignoredTotal,
+    predicted: [...bv.predicted, ...bankPredicted],
   );
 }

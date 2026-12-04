@@ -73,6 +73,12 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                   value: brl(b.estimate),
                   note: b.estimateDetail,
                 ),
+              if (b.predicted.isNotEmpty)
+                AmountRow(
+                  label: 'Recorrentes previstas',
+                  value: brl(b.predictedTotal),
+                  note: b.predicted.map((r) => r.name).join(', '),
+                ),
               const Divider(),
               AmountRow(
                 label: b.closed ? 'Total' : 'Total previsto',
@@ -110,6 +116,10 @@ class _BillsTabState extends ConsumerState<BillsTab> {
             ],
           ),
         ),
+      ],
+      if (b.predicted.isNotEmpty) ...[
+        SectionTitle('Recorrentes previstas: ${brl(b.predictedTotal)}'),
+        PredictedCard(predicted: b.predicted, accounts: accounts),
       ],
       SectionTitle('Itens: ${brl(b.itemsTotal)} (${b.itemsCount} ${b.itemsCount == 1 ? 'item' : 'itens'})'),
       ItemsCard(items: b.items, accounts: accounts, empty: 'Nenhuma compra lançada nesta fatura.'),

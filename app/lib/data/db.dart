@@ -244,6 +244,45 @@ class AppDatabase extends _$AppDatabase {
     for (final m in await (select(userMarks)..where((m) => m.ignored.equals(true))).get()) m.key,
   };
 
+  // ------------------------------------------------------------ recorrentes
+
+  Future<List<RecurringRow>> allRecurrings() => (select(recurrings)..orderBy([(r) => OrderingTerm.asc(r.name)])).get();
+
+  Future<int> addRecurring({
+    required String name,
+    required double amount,
+    required String accountId,
+    required String matchText,
+    String? sourceTxId,
+    DateTime? at,
+  }) => into(recurrings).insert(
+    RecurringsCompanion.insert(
+      name: name,
+      amount: amount,
+      accountId: accountId,
+      matchText: matchText,
+      sourceTxId: Value(sourceTxId),
+      createdAt: at ?? DateTime.now(),
+    ),
+  );
+
+  Future<void> updateRecurring(
+    int id, {
+    required String name,
+    required double amount,
+    required String accountId,
+    required String matchText,
+  }) => (update(recurrings)..where((r) => r.id.equals(id))).write(
+    RecurringsCompanion(
+      name: Value(name),
+      amount: Value(amount),
+      accountId: Value(accountId),
+      matchText: Value(matchText),
+    ),
+  );
+
+  Future<void> deleteRecurring(int id) => (delete(recurrings)..where((r) => r.id.equals(id))).go();
+
   // ------------------------------------------------------------ preferências
 
   /// Salário líquido mensal (null: ainda não informado). Vale para todos os meses.

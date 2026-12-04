@@ -8,6 +8,7 @@ import '../data/connection_check.dart';
 import '../data/sync.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
+import 'recurring_page.dart';
 import 'sync_log_page.dart';
 
 /// "13/12" a partir de 'YYYY-MM-DD' (vazio se não houver data).
@@ -193,6 +194,7 @@ class IgnoreSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final recurring = ref.watch(localDataProvider).value?.recurringOf(t);
     final scope = t.isInstallment
         ? 'Vale para todas as parcelas desta compra, nas faturas atuais e futuras.'
         : 'Vale só para este item.';
@@ -220,6 +222,28 @@ class IgnoreSheet extends ConsumerWidget {
                 if (context.mounted) Navigator.of(context).pop();
               },
             ),
+            if (recurring != null)
+              ListTile(
+                key: const Key('openRecurring'),
+                leading: const Icon(Icons.repeat),
+                title: Text('Recorrente: ${recurring.name}'),
+                subtitle: Text('prevista com ${brl(recurring.amount)}; esta é a cobrança real'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  openRecurringForm(context, editing: recurring);
+                },
+              )
+            else
+              ListTile(
+                key: const Key('markRecurring'),
+                leading: const Icon(Icons.repeat),
+                title: const Text('Marcar como recorrente'),
+                subtitle: const Text('Fica prevista nos próximos ciclos até a cobrança real chegar.'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  openRecurringForm(context, from: t);
+                },
+              ),
           ],
         ),
       ),
@@ -241,4 +265,33 @@ class ItemsCard extends StatelessWidget {
         ? ListTile(title: Text(empty))
         : Column(children: [for (final t in items) ItemTile(t, accounts[t.accountId])]),
   );
+}
+
+/// Recorrentes previstas (a cobrança real ainda não chegou), num card à parte.
+class PredictedCard extends StatelessWidget {
+  const PredictedCard({super.key, required this.predicted, required this.accounts});
+
+  final List<Recurring> predicted;
+  final Map<String, Account> accounts;
+
+  @override
+  Widget build(BuildContext context) {
+    const italic = TextStyle(fontStyle: FontStyle.italic);
+    return Card(
+      child: Column(
+        children: [
+          for (final r in predicted)
+            ListTile(
+              key: Key('predicted-${r.id}'),
+              dense: true,
+              leading: const Icon(Icons.repeat, size: 20),
+              title: Text(r.name, style: italic),
+              subtitle: Text('prevista · ${accountLabel(r.accountType, accounts[r.accountId]?.name ?? '')}'),
+              trailing: Text(brl(r.amount), style: italic),
+              onTap: () => openRecurringForm(context, editing: r),
+            ),
+        ],
+      ),
+    );
+  }
 }

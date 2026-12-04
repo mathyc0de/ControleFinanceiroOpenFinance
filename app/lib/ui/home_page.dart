@@ -6,6 +6,7 @@ import '../providers.dart';
 import 'bills_tab.dart';
 import 'config_page.dart';
 import 'month_tab.dart';
+import 'recurring_page.dart';
 import 'sync_log_page.dart';
 
 /// Tela principal: abas "Mês atual" e "Faturas". Sincroniza ao abrir; em cada aba,
@@ -36,6 +37,11 @@ class _HomePageState extends ConsumerState<HomePage> {
       appBar: AppBar(
         title: Text(_tab == 0 ? 'Mês atual · $month' : 'Faturas'),
         actions: [
+          IconButton(
+            tooltip: 'Recorrentes',
+            icon: const Icon(Icons.repeat),
+            onPressed: () => _open(const RecurringsPage()),
+          ),
           IconButton(
             tooltip: 'Log de sincronização',
             icon: const Icon(Icons.history),

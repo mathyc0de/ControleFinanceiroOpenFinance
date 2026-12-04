@@ -64,20 +64,43 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Tudo o que o aparelho guarda, já classificado com as marcações do usuário.
 class LocalData {
-  const LocalData({required this.txs, required this.bills, required this.accounts});
+  const LocalData({required this.txs, required this.bills, required this.accounts, this.recurrings = const []});
 
   final List<ClassifiedTx> txs;
   final List<Bill> bills;
   final Map<String, Account> accounts;
+
+  /// Com o tipo da conta (cartão ou conta corrente) vindo da tabela de contas.
+  final List<Recurring> recurrings;
+
+  /// A recorrente que esta transação cumpre (null: nenhuma).
+  Recurring? recurringOf(ClassifiedTx t) {
+    for (final r in recurrings) {
+      if (matchesRecurring(t, r)) return r;
+    }
+    return null;
+  }
 }
 
 final localDataProvider = FutureProvider<LocalData>((ref) async {
   final db = ref.watch(databaseProvider);
   final ignored = await db.ignoredKeys();
+  final accounts = {for (final a in await db.allAccounts()) a.id: a};
   return LocalData(
     txs: classifyAll(await db.allTransactions(), ignoredKeys: ignored),
     bills: await db.allBills(),
-    accounts: {for (final a in await db.allAccounts()) a.id: a},
+    accounts: accounts,
+    recurrings: [
+      for (final r in await db.allRecurrings())
+        Recurring(
+          id: r.id,
+          name: r.name,
+          amount: r.amount,
+          accountId: r.accountId,
+          accountType: accounts[r.accountId]?.type ?? '',
+          matchText: r.matchText,
+        ),
+    ],
   );
 });
 
@@ -100,7 +123,7 @@ final currentMonthProvider = FutureProvider<MonthForecast?>((ref) async {
   final salary = await ref.watch(salaryProvider.future);
   if (data.txs.isEmpty) return null;
   final today = todayLocal(ref.read(clockProvider)());
-  return forecastMonth(data.txs, data.bills, monthOf(today), today, salary ?? 0);
+  return forecastMonth(data.txs, data.bills, monthOf(today), today, salary ?? 0, recurrings: data.recurrings);
 });
 
 /// Dispara o sync e diz se há um em andamento.
@@ -147,8 +170,8 @@ final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
     for (final (title, month) in [('Fatura atual', cur), ('Próxima fatura', monthAdd(cur, 1))])
       BillScreen(
         title: title,
-        all: billView(data.txs, data.bills, month, today),
-        byCard: billViewsByCard(data.txs, data.bills, month, today),
+        all: billView(data.txs, data.bills, month, today, recurrings: data.recurrings),
+        byCard: billViewsByCard(data.txs, data.bills, month, today, recurrings: data.recurrings),
       ),
   ];
 });
@@ -164,6 +187,35 @@ class MarkActions {
   /// "Não contar" (#15). A chave é o `itemKey`: a compra parcelada inteira ou só o item.
   Future<void> setIgnored(ClassifiedTx t, bool ignored) async {
     await _ref.read(databaseProvider).setIgnored(t.key, ignored);
+    _ref.invalidate(localDataProvider);
+  }
+
+  /// Cria (id null) ou altera uma recorrente.
+  Future<void> saveRecurring({
+    int? id,
+    required String name,
+    required double amount,
+    required String accountId,
+    required String matchText,
+    String? sourceTxId,
+  }) async {
+    final db = _ref.read(databaseProvider);
+    if (id == null) {
+      await db.addRecurring(
+        name: name,
+        amount: amount,
+        accountId: accountId,
+        matchText: matchText,
+        sourceTxId: sourceTxId,
+      );
+    } else {
+      await db.updateRecurring(id, name: name, amount: amount, accountId: accountId, matchText: matchText);
+    }
+    _ref.invalidate(localDataProvider);
+  }
+
+  Future<void> deleteRecurring(int id) async {
+    await _ref.read(databaseProvider).deleteRecurring(id);
     _ref.invalidate(localDataProvider);
   }
 }

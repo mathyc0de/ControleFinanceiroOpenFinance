@@ -75,6 +75,10 @@ class MonthTab extends ConsumerWidget {
           ],
         ),
       ),
+      if (fc.predicted.isNotEmpty) ...[
+        SectionTitle('Recorrentes previstas: ${brl(round2(sumOf(fc.predicted, (r) => r.amount)))}'),
+        PredictedCard(predicted: fc.predicted, accounts: accounts),
+      ],
       ..._itemSection(
         'Cartão: fatura que vence em ${monthLabel(fc.month)}',
         fc.items.where((t) => t.isCard).toList(),
