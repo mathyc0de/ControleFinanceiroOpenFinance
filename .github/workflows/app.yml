@@ -8,7 +8,7 @@ on:
 
 env:
   # mesma versão do ambiente local, para o analyze bater
-  FLUTTER_VERSION: 3.44.1
+  FLUTTER_VERSION: 3.50.1
 
 defaults:
   run:

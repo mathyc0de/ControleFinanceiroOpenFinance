@@ -2874,42 +2874,40 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$TransactionsTableCreateCompanionBuilder =
-    TransactionsCompanion Function({
-      required String id,
-      required String accountId,
-      required String accountType,
-      required String dateIso,
-      required double amount,
-      Value<String> description,
-      Value<String> status,
-      Value<String> pluggyCategory,
-      Value<String> paymentType,
-      Value<String> billMonth,
-      Value<int?> installmentNumber,
-      Value<int?> totalInstallments,
-      Value<String> purchaseDate,
-      Value<String> counterparty,
-      Value<int> rowid,
-    });
-typedef $$TransactionsTableUpdateCompanionBuilder =
-    TransactionsCompanion Function({
-      Value<String> id,
-      Value<String> accountId,
-      Value<String> accountType,
-      Value<String> dateIso,
-      Value<double> amount,
-      Value<String> description,
-      Value<String> status,
-      Value<String> pluggyCategory,
-      Value<String> paymentType,
-      Value<String> billMonth,
-      Value<int?> installmentNumber,
-      Value<int?> totalInstallments,
-      Value<String> purchaseDate,
-      Value<String> counterparty,
-      Value<int> rowid,
-    });
+typedef $$TransactionsTableCreateCompanionBuilder = TransactionsCompanion Function({
+  required String id,
+  required String accountId,
+  required String accountType,
+  required String dateIso,
+  required double amount,
+  Value<String> description,
+  Value<String> status,
+  Value<String> pluggyCategory,
+  Value<String> paymentType,
+  Value<String> billMonth,
+  Value<int?> installmentNumber,
+  Value<int?> totalInstallments,
+  Value<String> purchaseDate,
+  Value<String> counterparty,
+  Value<int> rowid,
+});
+typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion Function({
+  Value<String> id,
+  Value<String> accountId,
+  Value<String> accountType,
+  Value<String> dateIso,
+  Value<double> amount,
+  Value<String> description,
+  Value<String> status,
+  Value<String> pluggyCategory,
+  Value<String> paymentType,
+  Value<String> billMonth,
+  Value<int?> installmentNumber,
+  Value<int?> totalInstallments,
+  Value<String> purchaseDate,
+  Value<String> counterparty,
+  Value<int> rowid,
+});
 
 class $$TransactionsTableFilterComposer extends Composer<_$AppDatabase, $TransactionsTable> {
   $$TransactionsTableFilterComposer({
@@ -3174,32 +3172,30 @@ typedef $$TransactionsTableProcessedTableManager =
       TxRow,
       PrefetchHooks Function()
     >;
-typedef $$AccountsTableCreateCompanionBuilder =
-    AccountsCompanion Function({
-      required String id,
-      required String itemId,
-      Value<String> name,
-      required String type,
-      Value<String> subtype,
-      Value<double> balance,
-      Value<double?> creditLimit,
-      Value<double?> availableCredit,
-      Value<String> balanceDueDate,
-      Value<int> rowid,
-    });
-typedef $$AccountsTableUpdateCompanionBuilder =
-    AccountsCompanion Function({
-      Value<String> id,
-      Value<String> itemId,
-      Value<String> name,
-      Value<String> type,
-      Value<String> subtype,
-      Value<double> balance,
-      Value<double?> creditLimit,
-      Value<double?> availableCredit,
-      Value<String> balanceDueDate,
-      Value<int> rowid,
-    });
+typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
+  required String id,
+  required String itemId,
+  Value<String> name,
+  required String type,
+  Value<String> subtype,
+  Value<double> balance,
+  Value<double?> creditLimit,
+  Value<double?> availableCredit,
+  Value<String> balanceDueDate,
+  Value<int> rowid,
+});
+typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
+  Value<String> id,
+  Value<String> itemId,
+  Value<String> name,
+  Value<String> type,
+  Value<String> subtype,
+  Value<double> balance,
+  Value<double?> creditLimit,
+  Value<double?> availableCredit,
+  Value<String> balanceDueDate,
+  Value<int> rowid,
+});
 
 class $$AccountsTableFilterComposer extends Composer<_$AppDatabase, $AccountsTable> {
   $$AccountsTableFilterComposer({
@@ -3397,26 +3393,24 @@ typedef $$AccountsTableProcessedTableManager =
       AccountRow,
       PrefetchHooks Function()
     >;
-typedef $$BillsTableCreateCompanionBuilder =
-    BillsCompanion Function({
-      required String id,
-      required String accountId,
-      required String dueDate,
-      required String closingDate,
-      Value<double> totalAmount,
-      Value<double> minimumPayment,
-      Value<int> rowid,
-    });
-typedef $$BillsTableUpdateCompanionBuilder =
-    BillsCompanion Function({
-      Value<String> id,
-      Value<String> accountId,
-      Value<String> dueDate,
-      Value<String> closingDate,
-      Value<double> totalAmount,
-      Value<double> minimumPayment,
-      Value<int> rowid,
-    });
+typedef $$BillsTableCreateCompanionBuilder = BillsCompanion Function({
+  required String id,
+  required String accountId,
+  required String dueDate,
+  required String closingDate,
+  Value<double> totalAmount,
+  Value<double> minimumPayment,
+  Value<int> rowid,
+});
+typedef $$BillsTableUpdateCompanionBuilder = BillsCompanion Function({
+  Value<String> id,
+  Value<String> accountId,
+  Value<String> dueDate,
+  Value<String> closingDate,
+  Value<double> totalAmount,
+  Value<double> minimumPayment,
+  Value<int> rowid,
+});
 
 class $$BillsTableFilterComposer extends Composer<_$AppDatabase, $BillsTable> {
   $$BillsTableFilterComposer({
@@ -3580,15 +3574,18 @@ typedef $$BillsTableProcessedTableManager =
       BillRow,
       PrefetchHooks Function()
     >;
-typedef $$UserMarksTableCreateCompanionBuilder =
-    UserMarksCompanion Function({
-      required String key,
-      Value<bool> ignored,
-      required DateTime updatedAt,
-      Value<int> rowid,
-    });
-typedef $$UserMarksTableUpdateCompanionBuilder =
-    UserMarksCompanion Function({Value<String> key, Value<bool> ignored, Value<DateTime> updatedAt, Value<int> rowid});
+typedef $$UserMarksTableCreateCompanionBuilder = UserMarksCompanion Function({
+  required String key,
+  Value<bool> ignored,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$UserMarksTableUpdateCompanionBuilder = UserMarksCompanion Function({
+  Value<String> key,
+  Value<bool> ignored,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
 
 class $$UserMarksTableFilterComposer extends Composer<_$AppDatabase, $UserMarksTable> {
   $$UserMarksTableFilterComposer({
@@ -3663,20 +3660,18 @@ class $$UserMarksTableTableManager
           createFilteringComposer: () => $$UserMarksTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () => $$UserMarksTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () => $$UserMarksTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> key = const Value.absent(),
-                Value<bool> ignored = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => UserMarksCompanion(key: key, ignored: ignored, updatedAt: updatedAt, rowid: rowid),
-          createCompanionCallback:
-              ({
-                required String key,
-                Value<bool> ignored = const Value.absent(),
-                required DateTime updatedAt,
-                Value<int> rowid = const Value.absent(),
-              }) => UserMarksCompanion.insert(key: key, ignored: ignored, updatedAt: updatedAt, rowid: rowid),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<bool> ignored = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => UserMarksCompanion(key: key, ignored: ignored, updatedAt: updatedAt, rowid: rowid),
+          createCompanionCallback: ({
+            required String key,
+            Value<bool> ignored = const Value.absent(),
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) => UserMarksCompanion.insert(key: key, ignored: ignored, updatedAt: updatedAt, rowid: rowid),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -3704,26 +3699,24 @@ typedef $$UserMarksTableProcessedTableManager =
       UserMarkRow,
       PrefetchHooks Function()
     >;
-typedef $$RecurringsTableCreateCompanionBuilder =
-    RecurringsCompanion Function({
-      Value<int> id,
-      required String name,
-      required double amount,
-      required String accountId,
-      required String matchText,
-      Value<String?> sourceTxId,
-      required DateTime createdAt,
-    });
-typedef $$RecurringsTableUpdateCompanionBuilder =
-    RecurringsCompanion Function({
-      Value<int> id,
-      Value<String> name,
-      Value<double> amount,
-      Value<String> accountId,
-      Value<String> matchText,
-      Value<String?> sourceTxId,
-      Value<DateTime> createdAt,
-    });
+typedef $$RecurringsTableCreateCompanionBuilder = RecurringsCompanion Function({
+  Value<int> id,
+  required String name,
+  required double amount,
+  required String accountId,
+  required String matchText,
+  Value<String?> sourceTxId,
+  required DateTime createdAt,
+});
+typedef $$RecurringsTableUpdateCompanionBuilder = RecurringsCompanion Function({
+  Value<int> id,
+  Value<String> name,
+  Value<double> amount,
+  Value<String> accountId,
+  Value<String> matchText,
+  Value<String?> sourceTxId,
+  Value<DateTime> createdAt,
+});
 
 class $$RecurringsTableFilterComposer extends Composer<_$AppDatabase, $RecurringsTable> {
   $$RecurringsTableFilterComposer({
@@ -3891,22 +3884,20 @@ typedef $$RecurringsTableProcessedTableManager =
       RecurringRow,
       PrefetchHooks Function()
     >;
-typedef $$BudgetLimitsTableCreateCompanionBuilder =
-    BudgetLimitsCompanion Function({
-      Value<int> id,
-      required String category,
-      required double amount,
-      required String effectiveMonth,
-      required DateTime createdAt,
-    });
-typedef $$BudgetLimitsTableUpdateCompanionBuilder =
-    BudgetLimitsCompanion Function({
-      Value<int> id,
-      Value<String> category,
-      Value<double> amount,
-      Value<String> effectiveMonth,
-      Value<DateTime> createdAt,
-    });
+typedef $$BudgetLimitsTableCreateCompanionBuilder = BudgetLimitsCompanion Function({
+  Value<int> id,
+  required String category,
+  required double amount,
+  required String effectiveMonth,
+  required DateTime createdAt,
+});
+typedef $$BudgetLimitsTableUpdateCompanionBuilder = BudgetLimitsCompanion Function({
+  Value<int> id,
+  Value<String> category,
+  Value<double> amount,
+  Value<String> effectiveMonth,
+  Value<DateTime> createdAt,
+});
 
 class $$BudgetLimitsTableFilterComposer extends Composer<_$AppDatabase, $BudgetLimitsTable> {
   $$BudgetLimitsTableFilterComposer({
@@ -4052,28 +4043,26 @@ typedef $$BudgetLimitsTableProcessedTableManager =
       BudgetLimitRow,
       PrefetchHooks Function()
     >;
-typedef $$SyncLogTableCreateCompanionBuilder =
-    SyncLogCompanion Function({
-      Value<int> id,
-      required DateTime startedAt,
-      required DateTime finishedAt,
-      required String status,
-      Value<int> transactions,
-      Value<int> accounts,
-      Value<String> errors,
-      Value<String> items,
-    });
-typedef $$SyncLogTableUpdateCompanionBuilder =
-    SyncLogCompanion Function({
-      Value<int> id,
-      Value<DateTime> startedAt,
-      Value<DateTime> finishedAt,
-      Value<String> status,
-      Value<int> transactions,
-      Value<int> accounts,
-      Value<String> errors,
-      Value<String> items,
-    });
+typedef $$SyncLogTableCreateCompanionBuilder = SyncLogCompanion Function({
+  Value<int> id,
+  required DateTime startedAt,
+  required DateTime finishedAt,
+  required String status,
+  Value<int> transactions,
+  Value<int> accounts,
+  Value<String> errors,
+  Value<String> items,
+});
+typedef $$SyncLogTableUpdateCompanionBuilder = SyncLogCompanion Function({
+  Value<int> id,
+  Value<DateTime> startedAt,
+  Value<DateTime> finishedAt,
+  Value<String> status,
+  Value<int> transactions,
+  Value<int> accounts,
+  Value<String> errors,
+  Value<String> items,
+});
 
 class $$SyncLogTableFilterComposer extends Composer<_$AppDatabase, $SyncLogTable> {
   $$SyncLogTableFilterComposer({

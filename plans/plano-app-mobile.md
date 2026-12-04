@@ -34,7 +34,7 @@ os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no
   **Recomendação:** implementar as duas direto no app (passos 6 e 7) e fechar as issues na planilha como
   "movidas para o app". Confirmar isso com o usuário antes.
 - **Ambiente:**
-  - Flutter e Dart 3.12 instalados; Android SDK em `~/Android/Sdk`.
+  - Flutter 3.50.1 (Dart 3.14) instalado, a mesma versão fixada no CI; Android SDK em `~/Android/Sdk`.
   - O `.env` na raiz tem as credenciais reais da Pluggy. Serve só para sondar a API localmente, com
     `.venv/bin/python -I` e scripts no scratchpad.
 
