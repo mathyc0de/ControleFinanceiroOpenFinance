@@ -1,0 +1,193 @@
+/// Peças comuns às telas do app.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/connection_check.dart';
+import '../data/sync.dart';
+import '../domain/domain.dart';
+import '../providers.dart';
+import 'sync_log_page.dart';
+
+/// "13/12" a partir de 'YYYY-MM-DD' (vazio se não houver data).
+String shortDate(String d) => d.length >= 10 ? '${d.substring(8, 10)}/${d.substring(5, 7)}' : '';
+
+/// Lista de uma aba: puxar para atualizar sincroniza; no topo, a linha do último sync.
+class TabList extends ConsumerWidget {
+  const TabList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => RefreshIndicator(
+    onRefresh: () => ref.read(syncControllerProvider.notifier).sync(),
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [const SyncStatusLine(), ...children],
+    ),
+  );
+}
+
+/// Conteúdo de uma aba enquanto carrega, sem dados ou com erro.
+List<Widget> asyncPlaceholder(AsyncValue<Object?> value) => switch (value) {
+  AsyncError(:final error) => [Text('Erro ao ler os dados: $error')],
+  AsyncData() => [
+    const Card(
+      child: ListTile(
+        leading: Icon(Icons.inbox),
+        title: Text('Sem transações ainda.'),
+        subtitle: Text('Puxe a tela para baixo para sincronizar com a Pluggy.'),
+      ),
+    ),
+  ],
+  _ => [
+    const Padding(
+      padding: EdgeInsets.all(32),
+      child: Center(child: CircularProgressIndicator()),
+    ),
+  ],
+};
+
+/// "Atualizado em 04/12/2026 18:30 · 1 aviso"; toque abre o log.
+class SyncStatusLine extends ConsumerWidget {
+  const SyncStatusLine({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final syncing = ref.watch(syncControllerProvider);
+    final last = ref.watch(lastSyncProvider).value;
+    final small = Theme.of(context).textTheme.bodySmall;
+    if (last == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(syncing ? 'Sincronizando pela primeira vez…' : 'Ainda não sincronizado.', style: small),
+      );
+    }
+    final (icon, color) = syncStatusIcon(context, last.status);
+    final n = last.errors.length;
+    final notes = n == 0 ? '' : ' · $n aviso${n > 1 ? 's' : ''}';
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SyncLogPage())),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 16),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '${last.status == SyncStatus.error ? 'Falhou' : 'Atualizado'} em '
+                '${shortDateTime(last.finishedAt)}$notes',
+                style: small,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+}
+
+/// Linha "rótulo ........ valor", com ação opcional à direita.
+class AmountRow extends StatelessWidget {
+  const AmountRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.trailing,
+    this.valueKey,
+    this.bold = false,
+    this.note,
+  });
+
+  final String label;
+  final String value;
+  final Widget? trailing;
+  final Key? valueKey;
+  final bool bold;
+
+  /// Texto menor abaixo do rótulo (ex.: de onde vem a estimativa).
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final weight = bold ? const TextStyle(fontWeight: FontWeight.bold) : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: weight),
+                if (note != null && note!.isNotEmpty) Text(note!, style: text.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(value, key: valueKey, style: text.titleMedium?.merge(weight)),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// Um gasto lançado. "Não contar" aparece riscado e fora dos totais.
+class ItemTile extends StatelessWidget {
+  const ItemTile(this.t, this.account, {super.key});
+
+  final ClassifiedTx t;
+  final Account? account;
+
+  @override
+  Widget build(BuildContext context) {
+    final strike = t.isIgnored ? const TextStyle(decoration: TextDecoration.lineThrough) : null;
+    final n = t.tx.installmentNumber;
+    final parts = [
+      shortDate(t.localDate),
+      accountLabel(t.accountType, account?.name ?? ''),
+      if (n != null && t.isInstallment) 'parcela $n/${t.tx.totalInstallments ?? '?'}',
+      t.categoryPt,
+      if (t.status == 'PENDING') 'pendente',
+    ];
+    return ListTile(
+      dense: true,
+      title: Text(t.description, style: strike),
+      subtitle: Text(parts.join(' · ')),
+      trailing: Text(brl(t.value), style: strike),
+    );
+  }
+}
+
+/// Lista de itens num card (ou um aviso se estiver vazia).
+class ItemsCard extends StatelessWidget {
+  const ItemsCard({super.key, required this.items, required this.accounts, required this.empty});
+
+  final List<ClassifiedTx> items;
+  final Map<String, Account> accounts;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: items.isEmpty
+        ? ListTile(title: Text(empty))
+        : Column(children: [for (final t in items) ItemTile(t, accounts[t.accountId])]),
+  );
+}

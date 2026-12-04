@@ -125,3 +125,30 @@ class SyncController extends Notifier<bool> {
     }
   }
 }
+
+/// Uma fatura da tela Faturas: o total de todos os cartões e o recorte por cartão.
+class BillScreen {
+  const BillScreen({required this.title, required this.all, required this.byCard});
+
+  /// "Fatura atual" ou "Próxima fatura".
+  final String title;
+  final BillView all;
+  final Map<String, BillView> byCard;
+}
+
+/// Fatura atual (vence no mês corrente) e a próxima, como na aba Faturas da planilha
+/// (null: sem transações).
+final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
+  final data = await ref.watch(localDataProvider.future);
+  if (data.txs.isEmpty) return null;
+  final today = todayLocal(ref.read(clockProvider)());
+  final cur = monthOf(today);
+  return [
+    for (final (title, month) in [('Fatura atual', cur), ('Próxima fatura', monthAdd(cur, 1))])
+      BillScreen(
+        title: title,
+        all: billView(data.txs, data.bills, month, today),
+        byCard: billViewsByCard(data.txs, data.bills, month, today),
+      ),
+  ];
+});

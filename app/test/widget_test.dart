@@ -40,7 +40,64 @@ final fakeHttp = MockClient((req) async {
   return json({'message': 'not found'}, 404);
 });
 
-Widget app(CredentialsStore store) => ProviderScope(
+Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total}) => {
+  'id': id,
+  'date': '${date}T15:00:00.000Z',
+  'description': 'Compra $id',
+  'amount': amount,
+  'creditCardMetadata': {
+    'paymentType': inst == null ? 'SINGLE' : 'INSTALLMENT',
+    'billForecastDate': bill,
+    'installmentNumber': ?inst,
+    'totalInstallments': ?total,
+  },
+};
+
+Map<String, Object?> bill(String id, String due, String closing, num total) => {
+  'id': id,
+  'dueDate': '${due}T00:00:00.000Z',
+  'billClosingDate': '${closing}T00:00:00.000Z',
+  'totalAmount': total,
+};
+
+/// Dois cartões: c1 fecha dia 1 e vence dia 8; c2 fecha dia 28 e vence dia 5.
+final cardsHttp = MockClient((req) async {
+  final account = req.url.queryParameters['accountId'];
+  switch (req.url.path) {
+    case '/auth':
+      return json({'apiKey': 'k'});
+    case '/items/$itemA':
+      return json({'id': itemA, 'status': 'UPDATED', 'lastUpdatedAt': '2026-12-04T10:00:00.000Z'});
+    case '/accounts':
+      return json({
+        'results': [
+          {'id': 'c1', 'name': 'Cartão Exemplo', 'type': 'CREDIT'},
+          {'id': 'c2', 'name': 'Cartão Outro', 'type': 'CREDIT'},
+        ],
+      });
+    case '/v2/transactions':
+      return json({
+        'results': account == 'c1'
+            ? [
+                cardTx('y1', '2026-10-15', 300, '2026-11'),
+                cardTx('x1', '2026-11-15', 200, '2026-12'),
+                cardTx('x2', '2026-11-20', 100, '2026-12', inst: 2, total: 5),
+                cardTx('x3', '2026-12-02', 50, '2027-01'),
+                cardTx('x4', '2026-12-02', 100, '2027-01', inst: 3, total: 5),
+              ]
+            : [cardTx('z1', '2026-11-25', 80, '2026-12')],
+      });
+    case '/bills':
+      return json({
+        'results': account == 'c1'
+            ? [bill('f1', '2026-11-08', '2026-11-01', 300), bill('f2', '2026-12-08', '2026-12-01', 300)]
+            : [bill('g1', '2026-12-05', '2026-11-28', 80)],
+      });
+  }
+  return json({'message': 'not found'}, 404);
+});
+
+Widget app(CredentialsStore store, {http.Client? httpClient}) => ProviderScope(
   overrides: [
     databaseProvider.overrideWith((ref) {
       final db = AppDatabase(NativeDatabase.memory());
@@ -50,8 +107,12 @@ Widget app(CredentialsStore store) => ProviderScope(
     credentialsStoreProvider.overrideWithValue(store),
     clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 4, 15)),
     pluggyClientFactoryProvider.overrideWithValue(
-      (c) =>
-          PluggyClient(clientId: c.clientId, clientSecret: c.clientSecret, httpClient: fakeHttp, sleep: (_) async {}),
+      (c) => PluggyClient(
+        clientId: c.clientId,
+        clientSecret: c.clientSecret,
+        httpClient: httpClient ?? fakeHttp,
+        sleep: (_) async {},
+      ),
     ),
   ],
   child: const ControleFinanceiroApp(),
@@ -173,5 +234,35 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('remaining'))).data, r'-R$ 10,00');
+  });
+
+  testWidgets('faturas: atual fechada e próxima aberta, por cartão, oficial e itens', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.credit_card));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fatura atual — vence em dez/2026 (fechada em 01/12)'), findsOneWidget);
+    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('Compras que ainda vão entrar (estimativa)'), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 380,00');
+    expect(tester.widget<Text>(find.byKey(const Key('billOfficial'))).data, r'R$ 380,00');
+    expect(find.text('Por cartão'), findsOneWidget);
+    expect(find.text('Cartão · Cartão Exemplo'), findsOneWidget);
+    expect(find.text('fechada em 01/12 · oficial R\$ 300,00'), findsOneWidget);
+    expect(find.text('fechada em 28/11 · oficial R\$ 80,00'), findsOneWidget);
+    expect(find.text('Itens: R\$ 380,00 (3 itens)'), findsOneWidget);
+    expect(find.textContaining('parcela 2/5'), findsOneWidget);
+
+    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.pumpAndSettle();
+    expect(find.text('Próxima fatura — vence em jan/2027 (aberta, fecha em 01/01)'), findsOneWidget);
+    expect(find.text('Total previsto'), findsOneWidget);
+    expect(find.text('Compras que ainda vão entrar (estimativa)'), findsOneWidget);
+    expect(find.byKey(const Key('billOfficial')), findsNothing);
+    expect(find.text('Itens: R\$ 150,00 (2 itens)'), findsOneWidget);
+    expect(find.textContaining('pendente'), findsNothing);
   });
 }

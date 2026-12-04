@@ -136,6 +136,30 @@ BillView billView(
   );
 }
 
+/// A mesma fatura (`billMonth`) separada por cartão, na ordem dos ids. Cada cartão usa
+/// o próprio ciclo; a soma dos totais (e dos itens) é a de [billView] com todos.
+Map<String, BillView> billViewsByCard(
+  List<ClassifiedTx> txs,
+  List<Bill> bills,
+  String billMonth,
+  String today, {
+  bool includeCardEstimate = true,
+  int avgMonths = 3,
+}) {
+  final ids = cardCycles(txs, bills).keys.toList()..sort();
+  return {
+    for (final id in ids)
+      id: billView(
+        txs.where((t) => t.accountId == id).toList(),
+        bills.where((b) => b.accountId == id).toList(),
+        billMonth,
+        today,
+        includeCardEstimate: includeCardEstimate,
+        avgMonths: avgMonths,
+      ),
+  };
+}
+
 class ForecastLine {
   ForecastLine({required this.label, required this.amount, required this.detail, required this.estimate});
 

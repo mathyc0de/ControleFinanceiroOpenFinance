@@ -145,6 +145,46 @@ void main() {
     expect(est.amount, approx(900 * 11 / 30 + (600 / 3) * 15 / 30));
   });
 
+  test('fatura por cartão: cada um com o próprio ciclo; a soma bate com o total', () {
+    final txs = [
+      ...fixture(),
+      classifyTx(
+        tx(
+          'k1',
+          'CREDIT',
+          '2026-10-20T12:00:00Z',
+          600,
+          accountId: 'card2',
+          paymentType: 'SINGLE',
+          billMonth: '2026-11',
+        ),
+      ),
+      classifyTx(
+        tx('k2', 'CREDIT', '2026-11-18T12:00:00Z', 80, accountId: 'card2', paymentType: 'SINGLE', billMonth: '2026-12'),
+      ),
+    ];
+    final bills2 = [
+      ...bills,
+      const Bill(id: 'c2', accountId: 'card2', dueDate: '2026-11-15', closingDate: '2026-11-05', totalAmount: 600),
+    ];
+    for (final month in ['2026-11', '2026-12', '2027-01']) {
+      final all = billView(txs, bills2, month, today);
+      final byCard = billViewsByCard(txs, bills2, month, today);
+      expect(byCard.keys, ['card', 'card2']);
+      expect(sumOf(byCard.values, (b) => b.total), approx(all.total), reason: month);
+      expect(sumOf(byCard.values, (b) => b.estimate), approx(all.estimate), reason: month);
+      expect(byCard.values.expand((b) => b.items).map((t) => t.id).toSet(), all.items.map((t) => t.id).toSet());
+    }
+    final dec = billViewsByCard(txs, bills2, '2026-12', today);
+    expect(dec['card2']!.launched, 80);
+    expect(dec['card2']!.items.single.id, 'k2');
+    expect(dec['card2']!.estimate, approx((600 / 3) * 15 / 30)); // card2 fecha dia 5
+    expect(dec['card']!.items.map((t) => t.id), isNot(contains('k2')));
+    // fatura de nov: a do card2 tem total oficial; a do card também
+    final nov = billViewsByCard(txs, bills2, '2026-11', today);
+    expect([nov['card']!.officialTotal, nov['card2']!.officialTotal], [1000, 600]);
+  });
+
   test('chave da compra parcelada agrupa as parcelas', () {
     final d2 = rowById('d2');
     final j1 = rowById('j1');
