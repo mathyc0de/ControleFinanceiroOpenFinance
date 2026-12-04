@@ -1,6 +1,6 @@
 # Plano: app mobile (Flutter, sem back-end)
 
-**Data:** 2026-12-02. Este documento é o ponto de partida de uma sessão nova: tem o contexto, as decisões e
+**Data:** 2026-12-02 (regras de negócio fechadas em 2026-12-04, seção 3.1). Este documento é o ponto de partida de uma sessão nova: tem o contexto, as decisões e
 os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no passo atual.
 
 ---
@@ -16,6 +16,8 @@ os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no
 - **Repositório público:** nada de dados reais (valores, estabelecimentos, nomes de banco do usuário,
   itemId/accountId, IDs de planilha) em código, testes, docs, issues ou PRs. Use só dados sintéticos e varra o
   diff antes de cada commit.
+- **Plataformas: Android e iOS** (decisão de 2026-12-04). Nada de pacote só Android; o build de iOS
+  exige macOS/Xcode, então ele é conferido num CI com runner macOS (o ambiente local é Linux).
 - **Fluxo de trabalho:** autônomo, em português, issue → branch/commit → PR. Nunca fazer merge.
 - **Abandonado:** o app com back-end compartilhado (`plans/brainstorm_v2-app-celular.md`). Não reaproveitar
   aquela arquitetura.
@@ -38,7 +40,8 @@ os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no
 
 ## 3. Escopo da v1 do app
 
-**Entra** (é o que a planilha faz hoje, mais as issues #15 e #16):
+**Entra** (é o que a planilha faz hoje, mais as issues #15 e #16, orçamento, assinaturas automáticas e
+faturas futuras; as regras de cada item estão na seção 3.1):
 
 1. **Configuração:**
    - Client ID, Secret e Item IDs;
@@ -60,9 +63,63 @@ os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no
 7. **Resumo:** gasto por categoria × mês anterior, maiores favorecidos, série de 12 meses e conferência das
    faturas.
 8. **Avisos de sync** visíveis (`itemWarnings` e `accountWarnings`).
+9. **Orçamento por categoria**, com aviso em 80% e 100%.
+10. **Assinaturas automáticas:** o app sugere recorrentes; a pessoa confirma.
+11. **Faturas dos próximos meses:** projeção com parcelas conhecidas e recorrentes.
+12. **Bloqueio opcional** com biometria ou PIN do aparelho.
 
-**Fica fora da v1:** sync em segundo plano, notificações, iOS, publicação em loja, editar categorias
-livremente, orçamentos e vários usuários num mesmo aparelho.
+**Fica fora da v1:** sync em segundo plano, notificações push (só notificação local depois do sync),
+publicação em loja, categoria própria e regras de categorização, LLM e vários usuários num mesmo aparelho.
+
+### 3.1 Regras de negócio (decididas pelo usuário em 2026-12-04)
+
+**Salário.** Valor fixo informado nas configurações; vale para todos os meses até a pessoa mudar.
+
+**"Não contar" (#15).**
+- Tira o item de **tudo**: "Resta no mês", faturas (atual, próxima e futuras), Resumo e orçamento.
+- Ele continua visível nas listas, riscado, e pode ser desmarcado.
+- Numa parcela, vale para a compra inteira (`itemKey`). À vista, Pix e débito: só o item.
+- A conferência com o total oficial da fatura (`billCheck`) continua com o valor bruto.
+
+**Recorrentes (#16): no cartão e na conta corrente.**
+- Campos: nome, valor, conta (um cartão ou uma conta corrente) e o texto usado para reconhecer a cobrança
+  (por padrão, o favorecido ou a descrição base da transação que a originou).
+- Origem: marcar uma transação existente, criar à mão ou confirmar uma sugestão (ver "Assinaturas").
+- **Cartão:** a recorrente entra como item previsto em cada fatura ainda aberta daquele cartão.
+- **Conta:** entra como saída prevista no mês, no "Resta no mês".
+- **Casamento com a real:** mesma conta, descrição que contém o texto de reconhecimento (sem diferenciar
+  maiúsculas nem acentos) e mesmo ciclo (o mesmo `billMonth` no cartão, o mesmo mês na conta). Achou: a
+  prevista some e vale o **valor real**, mesmo que diferente.
+- **Não chegou:** quando a fatura fecha (cartão) ou o mês acaba (conta) sem a real, a prevista some daquele
+  ciclo e continua prevista no seguinte.
+- **Sem dupla contagem nas estimativas:** transações que casam com uma recorrente ficam fora das médias
+  ("compras à vista que ainda vão entrar" no cartão e "gastos na conta — estimativa").
+
+**Assinaturas automáticas.**
+- O app **sugere**; a pessoa confirma ou dispensa. Ao confirmar, vira recorrente com o valor da última
+  cobrança. Dispensar vale para sempre (chave: conta + favorecido normalizado).
+- Critério de detecção: favorecido normalizado igual, compra não parcelada, presente em pelo menos 3 dos
+  últimos 4 meses (um deles entre os 2 últimos) e todos os valores a até ±15% da mediana. Transações
+  internas e "Não contar" ficam de fora.
+
+**Faturas dos próximos meses.**
+- Atual e próxima: como na planilha (`billView`), mais as recorrentes previstas.
+- Depois da próxima, só o que é certo ou quase: parcelas já conhecidas + recorrentes do cartão. **Sem**
+  estimativa de compras à vista.
+- Horizonte: até o mês da última parcela conhecida, no máximo 12 meses à frente.
+
+**Orçamento.**
+- Um limite por **categoria da Pluggy** (traduzida por `categoryPt`); sem categoria → "Outros".
+- O limite é **fixo**: vale para todos os meses até ser mudado, e mudar não altera os meses passados.
+  Guarde o histórico de alterações com a data de vigência.
+- **Mês do gasto = data da transação** (data da compra; numa parcelada, a data de cada parcela), igual ao
+  Resumo (`spentUntil`/`byCategory`). Estornos reduzem o gasto. Movimentações internas e "Não contar" não
+  contam.
+- **Avisos** em 80% e 100%, com notificação local depois do sync. Cada limiar avisa uma vez por categoria e
+  por mês.
+
+**Bloqueio.** Opcional, desligado por padrão. Quando ligado, pede biometria ou PIN do aparelho
+(`local_auth`) ao abrir o app e ao voltar do segundo plano.
 
 ## 4. Arquitetura
 
@@ -95,10 +152,12 @@ app/                         (projeto Flutter na raiz do repo; pacote: controle_
   - banco local: `drift` e `sqlite3_flutter_libs`;
   - credenciais: `flutter_secure_storage`;
   - formatação: `intl` (pt_BR e R$);
-  - gráficos: `fl_chart`.
+  - gráficos: `fl_chart`;
+  - bloqueio: `local_auth`; avisos do orçamento: `flutter_local_notifications`.
 - **Marcações do usuário** (Não contar, categoria, recorrente) ficam numa tabela à parte, chaveada por
   `itemKey` ou `id`, e não nas linhas de transação. Assim o sync nunca as sobrescreve.
-- **Plataforma:** Android primeiro, distribuído por APK (`flutter build apk`).
+- **Plataformas:** Android (APK, `flutter build apk`) e iOS. Só pacotes com suporte às duas. O iOS é
+  compilado e testado no GitHub Actions (`macos-latest`), porque o ambiente local é Linux.
 
 ## 5. Fatos da API da Pluggy (verificados com dados reais)
 
@@ -121,7 +180,7 @@ app/                         (projeto Flutter na raiz do repo; pacote: controle_
 
 | # | Passo | Pronto quando |
 |---|---|---|
-| 0 | Branch `feat/mobile` a partir de `feat/sheets`; `flutter create app` (só Android); lint; `.gitignore` sem segredos | `flutter analyze` e `flutter test` passam |
+| 0 | Branch `feat/mobile` a partir de `feat/sheets`; `flutter create app` (Android e iOS); lint; `.gitignore` sem segredos | `flutter analyze` e `flutter test` passam |
 | 1 | **Domínio:** porte do `Analytics.js` para `lib/domain/` | Todos os casos de `analytics.test.js` portados e passando |
 | 2 | Cliente da Pluggy + credenciais + tela de configuração com "Testar conexão" | Testes com `http` mockado (paginação, 401, 429, moeda estrangeira); no aparelho, testar com credenciais reais |
 | 3 | Banco local (drift) + sync + log de sync | Testes do merge: marcações preservadas, pendentes removidas só das contas sincronizadas, histórico mantido |
@@ -130,18 +189,28 @@ app/                         (projeto Flutter na raiz do repo; pacote: controle_
 | 6 | "Não contar" (#15) nas listas do mês e das faturas | Teste: uma parcela marca a compra inteira; à vista e Pix marcam só o item; sobrevive ao sync |
 | 7 | Recorrentes (#16) | Testes: prevista sem a real; prevista + real (não duplica); real com valor diferente |
 | 8 | Tela "Resumo" com gráficos | Iguais à aba Resumo |
-| 9 | Avisos de sync na interface + APK release instalado no celular | O usuário usa no dia a dia |
+| 9 | Avisos de sync na interface + bloqueio opcional (biometria/PIN) | Avisos visíveis; bloqueio liga e desliga |
+| 10 | Orçamento por categoria + avisos de 80% e 100% | Testes: mês pela data, estorno reduz, "Não contar" e internas fora, limite com vigência, aviso só uma vez |
+| 11 | Assinaturas automáticas (sugestões) | Testes: detecta 3 de 4 meses e ±15%; ignora parceladas; dispensada não volta |
+| 12 | Faturas dos próximos meses | Testes: parcelas + recorrentes, sem estimativa, horizonte até a última parcela (máx. 12) |
+| 13 | CI (Android + iOS no macOS) + APK release instalado no celular | CI verde nas duas plataformas; o usuário usa no dia a dia |
 
 **Paridade:** nos passos 4, 5 e 8, compare com a planilha usando os dados reais **localmente**. Faça isso só
 no scratchpad ou no aparelho, nunca em teste commitado.
 
-## 7. Perguntas em aberto (perguntar quando chegar o passo)
+## 7. Perguntas
 
-- #15 e #16: implementar só no app (recomendado) ou terminar também na planilha?
-- Só Android, ou iOS e web também? Recomendação: só Android na v1.
-- Distribuição para amigos e família: APK direto ou loja?
-- Editar categoria livremente ("Minha categoria") entra na v1? Hoje está fora.
-- Sync em segundo plano (WorkManager) na v1.1?
+**Respondidas em 2026-12-04:**
+- #15 e #16 ficam só no app; as issues da planilha fecham como "movidas para o app".
+- Plataformas: Android e iOS.
+- Categoria própria e regras de categorização: fora da v1.
+
+**Em aberto (perguntar quando chegar o passo):**
+- Distribuição no iOS: sem loja, o iPhone só instala com conta Apple Developer (TestFlight ou ad hoc) ou
+  com conta gratuita, que expira em 7 dias. Qual caminho?
+- Distribuição para amigos e família no Android: APK direto ou loja?
+- Backup: exportar e importar marcações, recorrentes e orçamentos num arquivo, para trocar de celular?
+- Sync em segundo plano na v1.1?
 
 ## 8. Prompt sugerido para a próxima sessão
 
