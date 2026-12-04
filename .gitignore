@@ -125,7 +125,7 @@ app.*.symbols
 .gitignore
 # Controle financeiro: dados locais e ambiente (NUNCA versionar dados reais)
 .venv/
-data/
+/data/
 *.db
 *.sqlite
 __pycache__/
