@@ -130,3 +130,7 @@ data/
 *.sqlite
 __pycache__/
 .pytest_cache/
+
+# Apps Script: IDs das planilhas/scripts pessoais
+sheets/.clasp*.json
+sheets/node_modules/

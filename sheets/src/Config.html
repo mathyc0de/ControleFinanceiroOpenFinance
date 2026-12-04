@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    :root { --ink: #1f1f1f; --muted: #5f6368; --line: #dadce0; --accent: #1a73e8; --ok: #188038; --err: #c5221f; }
+    * { box-sizing: border-box; }
+    body { font: 14px/1.45 "Google Sans", Roboto, Arial, sans-serif; color: var(--ink); margin: 0; padding: 4px 6px; }
+    p.lead { color: var(--muted); margin: 0 0 14px; }
+    label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
+    input[type=text], input[type=password], textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit;
+    }
+    textarea { height: 84px; font-family: "Roboto Mono", monospace; font-size: 12px; resize: vertical; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .check { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-weight: 400; }
+    .actions { display: flex; gap: 8px; margin-top: 18px; }
+    button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--line); background: #fff; color: var(--accent); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button:disabled { opacity: .55; cursor: progress; }
+    #out { margin-top: 16px; font-size: 13px; white-space: pre-wrap; }
+    .ok { color: var(--ok); } .err { color: var(--err); }
+    .item { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+    code { font-family: "Roboto Mono", monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <p class="lead">Suas credenciais ficam salvas só para você, nas propriedades do script desta planilha.
+    Elas nunca vão para as células. Passo a passo na aba <b>Como começar</b>.</p>
+  <form id="f" autocomplete="off">
+    <label for="clientId">Client ID</label>
+    <input type="text" id="clientId" name="clientId" spellcheck="false" required>
+
+    <label for="clientSecret">Client Secret <span class="hint" id="secretHint"></span></label>
+    <input type="password" id="clientSecret" name="clientSecret" spellcheck="false">
+
+    <label for="itemIds">Item IDs <span class="hint">(um por linha, um por banco)</span></label>
+    <textarea id="itemIds" name="itemIds" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></textarea>
+
+    <label class="check"><input type="checkbox" id="autoSync" name="autoSync" checked>
+      Atualizar automaticamente 2x por dia</label>
+
+    <div class="actions">
+      <button type="button" id="test">Testar conexão</button>
+      <button type="submit" class="primary" id="save">Salvar e sincronizar</button>
+    </div>
+  </form>
+  <div id="out" role="status" aria-live="polite"></div>
+
+  <script>
+    var out = document.getElementById('out');
+    var buttons = [document.getElementById('test'), document.getElementById('save')];
+
+    function busy(on, msg) {
+      buttons.forEach(function (b) { b.disabled = on; });
+      if (msg !== undefined) { out.className = ''; out.textContent = msg; }
+    }
+    function fail(err) {
+      busy(false);
+      out.className = 'err';
+      out.textContent = '⚠️ ' + (err && err.message ? err.message : err);
+    }
+    function form() {
+      return {
+        clientId: document.getElementById('clientId').value,
+        clientSecret: document.getElementById('clientSecret').value,
+        itemIds: document.getElementById('itemIds').value,
+        autoSync: document.getElementById('autoSync').checked,
+      };
+    }
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    google.script.run.withSuccessHandler(function (cfg) {
+      document.getElementById('clientId').value = cfg.clientId;
+      document.getElementById('itemIds').value = cfg.itemIds;
+      document.getElementById('secretHint').textContent = cfg.hasSecret ? '(já salvo — deixe em branco para manter)' : '';
+      if (cfg.clientId) document.getElementById('autoSync').checked = cfg.autoSync;
+    }).withFailureHandler(fail).obterConfiguracao();
+
+    document.getElementById('test').addEventListener('click', function () {
+      busy(true, 'Testando…');
+      google.script.run.withSuccessHandler(function (items) {
+        busy(false, '');
+        out.innerHTML = items.map(function (it) {
+          if (!it.ok) return '<div class="item err">✗ <code>' + esc(it.itemId) + '</code><br>' + esc(it.error) + '</div>';
+          return '<div class="item"><span class="ok">✓ ' + esc(it.connector) + '</span> · ' + esc(it.status) +
+            (it.lastUpdatedAt ? ' · atualizado em ' + esc(new Date(it.lastUpdatedAt).toLocaleString('pt-BR')) : '') +
+            '<br>' + esc(it.accounts.join(', ') || 'nenhuma conta') +
+            (it.warnings && it.warnings.length ? '<br><span class="err">⚠ ' + esc(it.warnings.join('; ')) + '</span>' : '') +
+            '</div>';
+        }).join('');
+      }).withFailureHandler(fail).testarConexao(form());
+    });
+
+    document.getElementById('f').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      busy(true, 'Salvando e buscando suas transações… (pode levar até 1 minuto)');
+      google.script.run.withSuccessHandler(function (res) {
+        busy(false, '');
+        out.className = res.status === 'error' ? 'err' : 'ok';
+        out.textContent = (res.status === 'error' ? '⚠️ ' : '✓ ') + res.summary +
+          (res.errors.length ? '\n\nAvisos:\n• ' + res.errors.join('\n• ') : '\n\nPronto! Veja a aba Faturas.');
+        document.getElementById('clientSecret').value = '';
+        document.getElementById('secretHint').textContent = '(já salvo — deixe em branco para manter)';
+      }).withFailureHandler(fail).salvarConfiguracao(form());
+    });
+  </script>
+</body>
+</html>
