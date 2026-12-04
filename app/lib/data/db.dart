@@ -131,6 +131,21 @@ class SyncLog extends Table {
   TextColumn get items => text().withDefault(const Constant('{}'))();
 }
 
+/// Preferências do usuário guardadas no aparelho (chave → valor em texto).
+@DataClassName('SettingRow')
+class Settings extends Table {
+  @override
+  String get tableName => 'app_settings';
+
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+const String _kSalary = 'salary';
+
 /// Quantas execuções o log guarda (como a aba Log da planilha).
 const int syncLogKeep = 100;
 
@@ -143,12 +158,20 @@ class LocalCounts {
   final int bills;
 }
 
-@DriftDatabase(tables: [Transactions, Accounts, Bills, UserMarks, Recurrings, BudgetLimits, SyncLog])
+@DriftDatabase(tables: [Transactions, Accounts, Bills, UserMarks, Recurrings, BudgetLimits, SyncLog, Settings])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
+  /// v2: tabela de preferências (salário).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(settings);
+    },
+  );
 
   // ------------------------------------------------------------ leitura
 
@@ -220,6 +243,23 @@ class AppDatabase extends _$AppDatabase {
   Future<Set<String>> ignoredKeys() async => {
     for (final m in await (select(userMarks)..where((m) => m.ignored.equals(true))).get()) m.key,
   };
+
+  // ------------------------------------------------------------ preferências
+
+  /// Salário líquido mensal (null: ainda não informado). Vale para todos os meses.
+  Future<double?> salary() async {
+    final row = await (select(settings)..where((s) => s.key.equals(_kSalary))).getSingleOrNull();
+    return row == null ? null : double.tryParse(row.value);
+  }
+
+  /// null apaga o salário.
+  Future<void> setSalary(double? value) async {
+    if (value == null) {
+      await (delete(settings)..where((s) => s.key.equals(_kSalary))).go();
+    } else {
+      await into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: _kSalary, value: '$value'));
+    }
+  }
 
   // ------------------------------------------------------------ conversões
 

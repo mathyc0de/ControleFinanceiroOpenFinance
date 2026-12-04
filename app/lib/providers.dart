@@ -8,6 +8,7 @@ import 'data/credentials.dart';
 import 'data/db.dart';
 import 'data/pluggy_client.dart';
 import 'data/sync.dart';
+import 'domain/domain.dart';
 
 final credentialsStoreProvider = Provider<CredentialsStore>((ref) => SecureCredentialsStore());
 
@@ -58,8 +59,49 @@ final syncLogsProvider = FutureProvider<List<SyncResult>>((ref) async {
   return [for (final r in rows) SyncResult.fromLog(r)];
 });
 
-/// O que o aparelho já tem guardado.
-final localCountsProvider = FutureProvider<LocalCounts>((ref) => ref.watch(databaseProvider).counts());
+/// Relógio do app (os testes fixam a data).
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Tudo o que o aparelho guarda, já classificado com as marcações do usuário.
+class LocalData {
+  const LocalData({required this.txs, required this.bills, required this.accounts});
+
+  final List<ClassifiedTx> txs;
+  final List<Bill> bills;
+  final Map<String, Account> accounts;
+}
+
+final localDataProvider = FutureProvider<LocalData>((ref) async {
+  final db = ref.watch(databaseProvider);
+  final ignored = await db.ignoredKeys();
+  return LocalData(
+    txs: classifyAll(await db.allTransactions(), ignoredKeys: ignored),
+    bills: await db.allBills(),
+    accounts: {for (final a in await db.allAccounts()) a.id: a},
+  );
+});
+
+/// Salário líquido mensal (null: ainda não informado).
+final salaryProvider = AsyncNotifierProvider<SalaryNotifier, double?>(SalaryNotifier.new);
+
+class SalaryNotifier extends AsyncNotifier<double?> {
+  @override
+  Future<double?> build() => ref.watch(databaseProvider).salary();
+
+  Future<void> save(double? value) async {
+    await ref.read(databaseProvider).setSalary(value);
+    state = AsyncData(value);
+  }
+}
+
+/// "Mês atual": quanto sai no mês e quanto resta do salário (null: sem transações).
+final currentMonthProvider = FutureProvider<MonthForecast?>((ref) async {
+  final data = await ref.watch(localDataProvider.future);
+  final salary = await ref.watch(salaryProvider.future);
+  if (data.txs.isEmpty) return null;
+  final today = todayLocal(ref.read(clockProvider)());
+  return forecastMonth(data.txs, data.bills, monthOf(today), today, salary ?? 0);
+});
 
 /// Dispara o sync e diz se há um em andamento.
 final syncControllerProvider = NotifierProvider<SyncController, bool>(SyncController.new);
@@ -78,7 +120,7 @@ class SyncController extends Notifier<bool> {
     } finally {
       ref.invalidate(lastSyncProvider);
       ref.invalidate(syncLogsProvider);
-      ref.invalidate(localCountsProvider);
+      ref.invalidate(localDataProvider);
       if (ref.mounted) state = false;
     }
   }
