@@ -103,7 +103,7 @@ def month_add(month: str, n: int) -> str:
 def closing_date(bill_month: str, closing_day: int) -> date:
     """Data de fechamento da fatura que vence em `bill_month`.
 
-    Nubank (dados reais): fecha dia 1 e vence ~dia 8 do mesmo mês. Se o dia de
+    Ex.: cartões que fecham dia 1 e vencem dia 8 do mesmo mês. Se o dia de
     fechamento for maior que o de vencimento, a fatura fecha no mês anterior;
     usamos o padrão observado nas faturas para decidir (ver `closing_offset`).
     """

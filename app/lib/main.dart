@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'providers.dart';
+import 'ui/config_page.dart';
+import 'ui/home_page.dart';
+
+void main() {
+  runApp(const ProviderScope(child: ControleFinanceiroApp()));
+}
+
+/// App de controle financeiro pessoal: chama a Pluggy direto do aparelho, sem back-end.
+class ControleFinanceiroApp extends StatelessWidget {
+  const ControleFinanceiroApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Controle Financeiro',
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      home: const _Root(),
+    );
+  }
+}
+
+/// Sem credenciais: abre a configuração. Com credenciais: a tela inicial.
+class _Root extends ConsumerWidget {
+  const _Root();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final creds = ref.watch(credentialsProvider);
+    return creds.when(
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      error: (e, _) => const ConfigPage(),
+      data: (c) => c == null ? const ConfigPage() : const HomePage(),
+    );
+  }
+}

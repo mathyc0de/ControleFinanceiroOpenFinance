@@ -1,0 +1,11 @@
+{
+  "name": "controle-financeiro-sheets",
+  "private": true,
+  "description": "Planilha-modelo do Google Sheets (Apps Script) para previsão de gastos via Pluggy/Open Finance",
+  "scripts": {
+    "test": "node --test test/",
+    "push:modelo": "npx -y @google/clasp push -P .clasp.modelo.json --force",
+    "push:pessoal": "npx -y @google/clasp push -P .clasp.pessoal.json --force",
+    "push": "npm run push:modelo && npm run push:pessoal"
+  }
+}
