@@ -12,12 +12,8 @@ class ControleFinanceiroApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Controle Financeiro',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-      ),
-      home: const Scaffold(
-        body: Center(child: Text('Controle Financeiro')),
-      ),
+      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      home: const Scaffold(body: Center(child: Text('Controle Financeiro'))),
     );
   }
 }

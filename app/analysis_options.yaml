@@ -12,3 +12,6 @@ linter:
     - avoid_dynamic_calls
     - prefer_final_locals
     - require_trailing_commas
+
+formatter:
+  page_width: 120
