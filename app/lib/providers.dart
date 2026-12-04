@@ -219,3 +219,51 @@ class MarkActions {
     _ref.invalidate(localDataProvider);
   }
 }
+
+/// Tudo o que a aba Resumo mostra para um mês (igual à aba Resumo da planilha).
+class SummaryView {
+  const SummaryView({
+    required this.month,
+    required this.months,
+    required this.categories,
+    required this.spent,
+    required this.previous,
+    required this.income,
+    required this.top,
+    required this.series,
+    required this.checks,
+  });
+
+  final String month;
+
+  /// Meses disponíveis no seletor, do mais recente para o mais antigo.
+  final List<String> months;
+  final List<CategoryRow> categories;
+
+  /// Gasto no mês e no mês anterior (soma das categorias) e entradas no mês.
+  final double spent;
+  final double previous;
+  final double income;
+  final List<CounterpartyRow> top;
+  final List<MonthPoint> series;
+  final List<BillCheckRow> checks;
+}
+
+/// Monta o Resumo de `month` (null: o mês mais recente com transações).
+SummaryView? summaryOf(LocalData data, String? month, String today) {
+  final months = availableMonths(data.txs, today);
+  if (months.isEmpty) return null;
+  final m = month != null && months.contains(month) ? month : months.first;
+  final cats = byCategory(data.txs, m, today);
+  return SummaryView(
+    month: m,
+    months: months,
+    categories: cats,
+    spent: round2(sumOf(cats, (r) => r.current)),
+    previous: round2(sumOf(cats, (r) => r.previous)),
+    income: round2(sumOf(data.txs.where((t) => t.kind == TxKind.income && t.month == m), (t) => t.amount)),
+    top: topCounterparties(data.txs, m, today),
+    series: monthlySeries(data.txs, today),
+    checks: billCheck(data.txs, data.bills),
+  );
+}

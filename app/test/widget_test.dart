@@ -471,4 +471,38 @@ void main() {
     expect(textOf(tester, 'total'), r'R$ 1.230,00');
     expect(find.text('prevista · Conta · Banco Exemplo'), findsOneWidget);
   });
+
+  testWidgets('resumo: KPIs, categorias, favorecidos, série com tabela e conferência', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.bar_chart));
+    await tester.pumpAndSettle();
+
+    // dez/2026: x3 (50) + x4 (100, parcela pendente com data de hoje ou antes); nov: 200 + 100 + 80
+    expect(textOf(tester, 'kpiSpent'), r'R$ 150,00');
+    expect(textOf(tester, 'kpiPrevious'), r'R$ 380,00');
+    expect(textOf(tester, 'kpiIncome'), r'R$ 0,00');
+    expect(find.textContaining('mês anterior R\$ 380,00 · -R\$ 230,00'), findsOneWidget);
+    final top = tester.widgetList<ListTile>(find.ancestor(of: find.text('1'), matching: find.byType(ListTile)));
+    expect((top.single.title! as Text).data, 'Notebook 3/5');
+    expect(find.text('Gastos × entradas — últimos 12 meses'), findsOneWidget);
+
+    await tester.tap(find.text('Ver tabela'));
+    await tester.pumpAndSettle();
+    expect(find.text('out/2026'), findsOneWidget);
+
+    // conferência: três faturas, todas conferem; com 2 cartões, o nome do cartão aparece
+    expect(find.text('dez/2026 · Cartão · Cartão Outro'), findsOneWidget);
+    expect(find.textContaining('· confere'), findsNWidgets(3));
+
+    // outro mês
+    await tester.tap(find.byKey(const Key('summaryMonth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('nov/2026').last);
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'kpiSpent'), r'R$ 380,00');
+    expect(textOf(tester, 'kpiPrevious'), r'R$ 300,00');
+  });
 }

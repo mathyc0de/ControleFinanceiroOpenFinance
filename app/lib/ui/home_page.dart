@@ -7,6 +7,7 @@ import 'bills_tab.dart';
 import 'config_page.dart';
 import 'month_tab.dart';
 import 'recurring_page.dart';
+import 'summary_tab.dart';
 import 'sync_log_page.dart';
 
 /// Tela principal: abas "Mês atual" e "Faturas". Sincroniza ao abrir; em cada aba,
@@ -35,7 +36,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final month = monthLabel(monthOf(todayLocal(ref.watch(clockProvider)())));
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tab == 0 ? 'Mês atual · $month' : 'Faturas'),
+        title: Text(['Mês atual · $month', 'Faturas', 'Resumo'][_tab]),
         actions: [
           IconButton(
             tooltip: 'Recorrentes',
@@ -57,13 +58,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
             : null,
       ),
-      body: IndexedStack(index: _tab, children: const [MonthTab(), BillsTab()]),
+      body: IndexedStack(index: _tab, children: const [MonthTab(), BillsTab(), SummaryTab()]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Mês atual'),
           NavigationDestination(icon: Icon(Icons.credit_card), label: 'Faturas'),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Resumo'),
         ],
       ),
     );
