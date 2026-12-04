@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Passo a passo para obter as credenciais (adaptado do guia da planilha).
 class CredentialsGuide extends StatelessWidget {
