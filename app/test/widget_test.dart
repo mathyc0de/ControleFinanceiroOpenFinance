@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
+import 'package:controle_financeiro/data/device_auth.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/main.dart';
 import 'package:controle_financeiro/providers.dart';
@@ -97,13 +98,32 @@ final cardsHttp = MockClient((req) async {
   return json({'message': 'not found'}, 404);
 });
 
-Widget app(CredentialsStore store, {http.Client? httpClient}) => ProviderScope(
+/// Biometria/PIN simulados.
+class FakeAuth implements DeviceAuth {
+  bool supported = true;
+  bool result = true;
+  DeviceAuthException? error;
+  int calls = 0;
+
+  @override
+  Future<bool> isSupported() async => supported;
+
+  @override
+  Future<bool> authenticate(String reason) async {
+    calls++;
+    if (error != null) throw error!;
+    return result;
+  }
+}
+
+Widget app(CredentialsStore store, {http.Client? httpClient, AppDatabase? db, DeviceAuth? auth}) => ProviderScope(
   overrides: [
     databaseProvider.overrideWith((ref) {
-      final db = AppDatabase(NativeDatabase.memory());
-      ref.onDispose(db.close);
-      return db;
+      final d = db ?? AppDatabase(NativeDatabase.memory());
+      ref.onDispose(d.close);
+      return d;
     }),
+    deviceAuthProvider.overrideWithValue(auth ?? FakeAuth()),
     credentialsStoreProvider.overrideWithValue(store),
     clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 4, 15)),
     pluggyClientFactoryProvider.overrideWithValue(
@@ -504,5 +524,129 @@ void main() {
     await tester.pumpAndSettle();
     expect(textOf(tester, 'kpiSpent'), r'R$ 380,00');
     expect(textOf(tester, 'kpiPrevious'), r'R$ 300,00');
+  });
+
+  testWidgets('avisos do sync aparecem no topo das abas', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store));
+    await tester.pumpAndSettle();
+    expect(find.text('Avisos da última sincronização'), findsOneWidget);
+    expect(find.textContaining('Banco Exemplo: a última atualização no Meu Pluggy falhou (ERROR)'), findsOneWidget);
+    await tester.tap(find.text('Ver log'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log de sincronização'), findsOneWidget);
+  });
+
+  testWidgets('sem avisos, sem painel; credencial recusada mostra a falha', (tester) async {
+    tallScreen(tester);
+    final ok = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(ok, httpClient: cardsHttp));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('syncWarnings')), findsNothing);
+
+    final bad = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'errado', itemIds: [itemA]));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(bad));
+    await tester.pumpAndSettle();
+    expect(find.text('A sincronização falhou'), findsOneWidget);
+    expect(find.textContaining('Confira as credenciais'), findsOneWidget);
+  });
+
+  Future<void> background(WidgetTester tester) async {
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> foreground(WidgetTester tester) async {
+    for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('bloqueio: liga nas configurações, trava ao ir para o segundo plano e destrava', (tester) async {
+    tallScreen(tester);
+    final auth = FakeAuth();
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockScreen')), findsNothing); // desligado por padrão
+    await background(tester);
+    await foreground(tester);
+    expect(find.byKey(const Key('lockScreen')), findsNothing);
+    expect(auth.calls, 0);
+
+    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lockSwitch')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, 1); // confirma antes de ligar
+    expect(await db.lockEnabled(), isTrue);
+
+    // inativo (seletor de apps): cobre o conteúdo, sem pedir nada se voltar direto
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.byKey(const Key('privacyCover')), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('privacyCover')), findsNothing);
+    expect(auth.calls, 1);
+
+    await background(tester);
+    auth.result = false; // na volta, cancelou: continua travado
+    await foreground(tester);
+    expect(auth.calls, 2);
+    expect(find.byKey(const Key('lockScreen')), findsOneWidget);
+    expect(find.text('Configurar Pluggy'), findsNothing); // a tela de baixo some
+
+    auth.result = true;
+    await tester.tap(find.text('Desbloquear'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockScreen')), findsNothing);
+    expect(find.text('Configurar Pluggy'), findsOneWidget); // volta para onde estava
+
+    // desligar não pede autenticação
+    await tester.tap(find.byKey(const Key('lockSwitch')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, 3);
+    expect(await db.lockEnabled(), isFalse);
+  });
+
+  testWidgets('bloqueio ligado: pede ao abrir; erro aparece na tela', (tester) async {
+    tallScreen(tester);
+    final auth = FakeAuth()..error = DeviceAuthException('Muitas tentativas.');
+    final db = AppDatabase(NativeDatabase.memory());
+    await db.setLockEnabled(true);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockScreen')), findsOneWidget);
+    expect(find.text('Muitas tentativas.'), findsOneWidget);
+    expect(find.textContaining('Mês atual'), findsNothing);
+
+    auth.error = null;
+    await tester.tap(find.text('Desbloquear'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mês atual ·'), findsOneWidget);
+  });
+
+  testWidgets('aparelho sem biometria nem PIN: não liga o bloqueio', (tester) async {
+    tallScreen(tester);
+    final auth = FakeAuth()..supported = false;
+    final db = AppDatabase(NativeDatabase.memory());
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lockSwitch')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('não tem biometria nem PIN'), findsOneWidget);
+    expect(await db.lockEnabled(), isFalse);
+    expect(auth.calls, 0);
   });
 }

@@ -162,6 +162,12 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
                 if (_checks != null) ...[const SizedBox(height: 16), for (final c in _checks!) _ItemCheckCard(c)],
+                if (saved.value != null) ...[
+                  const SizedBox(height: 24),
+                  Text('Segurança', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  const Card(child: LockSwitch()),
+                ],
               ],
             ),
     );
@@ -196,6 +202,49 @@ class _ItemCheckCard extends StatelessWidget {
         ),
         isThreeLine: true,
       ),
+    );
+  }
+}
+
+/// Liga/desliga o bloqueio com biometria/PIN do aparelho.
+class LockSwitch extends ConsumerStatefulWidget {
+  const LockSwitch({super.key});
+
+  @override
+  ConsumerState<LockSwitch> createState() => _LockSwitchState();
+}
+
+class _LockSwitchState extends ConsumerState<LockSwitch> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _toggle(bool on) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await ref.read(lockEnabledProvider.notifier).set(on);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(lockEnabledProvider).value ?? false;
+    return SwitchListTile(
+      key: const Key('lockSwitch'),
+      secondary: const Icon(Icons.lock_outline),
+      title: const Text('Bloquear o app'),
+      subtitle: Text(
+        _error ?? 'Pede a biometria ou o PIN do aparelho ao abrir e ao voltar para o app.',
+        style: _error == null ? null : TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
+      value: on,
+      onChanged: _busy ? null : _toggle,
     );
   }
 }

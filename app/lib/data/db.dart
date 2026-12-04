@@ -145,6 +145,7 @@ class Settings extends Table {
 }
 
 const String _kSalary = 'salary';
+const String _kLock = 'lock_enabled';
 
 /// Quantas execuções o log guarda (como a aba Log da planilha).
 const int syncLogKeep = 100;
@@ -285,20 +286,28 @@ class AppDatabase extends _$AppDatabase {
 
   // ------------------------------------------------------------ preferências
 
-  /// Salário líquido mensal (null: ainda não informado). Vale para todos os meses.
-  Future<double?> salary() async {
-    final row = await (select(settings)..where((s) => s.key.equals(_kSalary))).getSingleOrNull();
-    return row == null ? null : double.tryParse(row.value);
-  }
+  Future<String?> setting(String key) async =>
+      (await (select(settings)..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
 
-  /// null apaga o salário.
-  Future<void> setSalary(double? value) async {
+  /// null apaga a preferência.
+  Future<void> setSetting(String key, String? value) async {
     if (value == null) {
-      await (delete(settings)..where((s) => s.key.equals(_kSalary))).go();
+      await (delete(settings)..where((s) => s.key.equals(key))).go();
     } else {
-      await into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: _kSalary, value: '$value'));
+      await into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
     }
   }
+
+  /// Salário líquido mensal (null: ainda não informado). Vale para todos os meses.
+  Future<double?> salary() async => double.tryParse(await setting(_kSalary) ?? '');
+
+  /// null apaga o salário.
+  Future<void> setSalary(double? value) => setSetting(_kSalary, value?.toString());
+
+  /// Bloqueio com biometria/PIN ao abrir e ao voltar do segundo plano (desligado por padrão).
+  Future<bool> lockEnabled() async => await setting(_kLock) == '1';
+
+  Future<void> setLockEnabled(bool on) => setSetting(_kLock, on ? '1' : null);
 
   // ------------------------------------------------------------ conversões
 

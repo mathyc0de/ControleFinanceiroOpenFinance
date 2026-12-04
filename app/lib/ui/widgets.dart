@@ -26,7 +26,7 @@ class TabList extends ConsumerWidget {
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [const SyncStatusLine(), ...children],
+      children: [const SyncStatusLine(), const SyncWarnings(), ...children],
     ),
   );
 }
@@ -82,6 +82,61 @@ class SyncStatusLine extends ConsumerWidget {
                 '${last.status == SyncStatus.error ? 'Falhou' : 'Atualizado'} em '
                 '${shortDateTime(last.finishedAt)}$notes',
                 style: small,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Avisos da última sincronização (bancos sem dados, consentimento vencido, falhas),
+/// visíveis no topo de cada aba até a próxima sincronização sem avisos.
+class SyncWarnings extends ConsumerWidget {
+  const SyncWarnings({super.key, this.max = 3});
+
+  final int max;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final last = ref.watch(lastSyncProvider).value;
+    if (last == null || last.errors.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final failed = last.status == SyncStatus.error;
+    final extra = last.errors.length - max;
+    return Card(
+      key: const Key('syncWarnings'),
+      color: failed ? scheme.errorContainer : Colors.orange.shade50,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  failed ? Icons.error_outline : Icons.warning_amber,
+                  color: failed ? scheme.error : Colors.orange.shade900,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    failed ? 'A sincronização falhou' : 'Avisos da última sincronização',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final e in last.errors.take(max))
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• $e')),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SyncLogPage())),
+                child: Text(extra > 0 ? 'Ver todos (${last.errors.length})' : 'Ver log'),
               ),
             ),
           ],

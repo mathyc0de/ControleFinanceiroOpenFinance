@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers.dart';
 import 'ui/config_page.dart';
 import 'ui/home_page.dart';
+import 'ui/lock_gate.dart';
 
 void main() {
   runApp(const ProviderScope(child: ControleFinanceiroApp()));
@@ -18,6 +19,7 @@ class ControleFinanceiroApp extends StatelessWidget {
     return MaterialApp(
       title: 'Controle Financeiro',
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
       home: const _Root(),
     );
   }

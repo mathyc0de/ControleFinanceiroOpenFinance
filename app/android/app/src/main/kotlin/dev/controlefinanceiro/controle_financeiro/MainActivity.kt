@@ -1,5 +1,6 @@
 package dev.controlefinanceiro.controle_financeiro
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FragmentActivity: exigida pelo local_auth (diálogo de biometria/PIN do bloqueio).
+class MainActivity : FlutterFragmentActivity()

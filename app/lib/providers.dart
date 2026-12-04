@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/credentials.dart';
 import 'data/db.dart';
+import 'data/device_auth.dart';
 import 'data/pluggy_client.dart';
 import 'data/sync.dart';
 import 'domain/domain.dart';
@@ -266,4 +267,34 @@ SummaryView? summaryOf(LocalData data, String? month, String today) {
     series: monthlySeries(data.txs, today),
     checks: billCheck(data.txs, data.bills),
   );
+}
+
+/// Biometria/PIN do aparelho (os testes trocam por uma versão simulada).
+final deviceAuthProvider = Provider<DeviceAuth>((ref) => LocalDeviceAuth());
+
+/// Bloqueio ligado? Desligado por padrão.
+final lockEnabledProvider = AsyncNotifierProvider<LockEnabledNotifier, bool>(LockEnabledNotifier.new);
+
+class LockEnabledNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() => ref.watch(databaseProvider).lockEnabled();
+
+  /// Liga (depois de confirmar com a biometria/PIN) ou desliga. Devolve a mensagem de
+  /// erro para mostrar, ou null se deu certo (ou se a pessoa cancelou).
+  Future<String?> set(bool on) async {
+    if (on) {
+      final auth = ref.read(deviceAuthProvider);
+      if (!await auth.isSupported()) {
+        return 'Este aparelho não tem biometria nem PIN, padrão ou senha configurados.';
+      }
+      try {
+        if (!await auth.authenticate('Confirme para ligar o bloqueio do app')) return null;
+      } on DeviceAuthException catch (e) {
+        return e.message;
+      }
+    }
+    await ref.read(databaseProvider).setLockEnabled(on);
+    state = AsyncData(on);
+    return null;
+  }
 }
