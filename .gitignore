@@ -125,7 +125,7 @@ app.*.symbols
 .gitignore
 # Controle financeiro: dados locais e ambiente (NUNCA versionar dados reais)
 .venv/
-data/
+/data/
 *.db
 *.sqlite
 __pycache__/
@@ -134,3 +134,9 @@ __pycache__/
 # Apps Script: IDs das planilhas/scripts pessoais
 sheets/.clasp*.json
 sheets/node_modules/
+
+# App Flutter (app/): arquivos que o template acima ignora, mas que devem ser versionados
+!app/.gitignore
+!app/android/.gitignore
+!app/ios/.gitignore
+!app/pubspec.lock
