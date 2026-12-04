@@ -1,10 +1,13 @@
 /// Injeção de dependências (Riverpod). Os testes sobrescrevem estes providers.
 library;
 
+import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/credentials.dart';
+import 'data/db.dart';
 import 'data/pluggy_client.dart';
+import 'data/sync.dart';
 
 final credentialsStoreProvider = Provider<CredentialsStore>((ref) => SecureCredentialsStore());
 
@@ -29,5 +32,54 @@ class CredentialsNotifier extends AsyncNotifier<Credentials?> {
   Future<void> clear() async {
     await ref.read(credentialsStoreProvider).clear();
     state = const AsyncData(null);
+  }
+}
+
+/// Banco local. Os testes sobrescrevem com um banco em memória.
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase(driftDatabase(name: 'controle_financeiro'));
+  ref.onDispose(db.close);
+  return db;
+});
+
+final syncServiceProvider = Provider<SyncService>(
+  (ref) => SyncService(ref.watch(databaseProvider), ref.watch(pluggyClientFactoryProvider)),
+);
+
+/// Última execução do log de sync (null: nunca sincronizou).
+final lastSyncProvider = FutureProvider<SyncResult?>((ref) async {
+  final row = await ref.watch(databaseProvider).lastSyncLog();
+  return row == null ? null : SyncResult.fromLog(row);
+});
+
+/// As últimas execuções do sync, da mais recente para a mais antiga.
+final syncLogsProvider = FutureProvider<List<SyncResult>>((ref) async {
+  final rows = await ref.watch(databaseProvider).syncLogs();
+  return [for (final r in rows) SyncResult.fromLog(r)];
+});
+
+/// O que o aparelho já tem guardado.
+final localCountsProvider = FutureProvider<LocalCounts>((ref) => ref.watch(databaseProvider).counts());
+
+/// Dispara o sync e diz se há um em andamento.
+final syncControllerProvider = NotifierProvider<SyncController, bool>(SyncController.new);
+
+class SyncController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Sincroniza com as credenciais salvas (sem credenciais: não faz nada).
+  Future<SyncResult?> sync() async {
+    final creds = await ref.read(credentialsProvider.future);
+    if (creds == null) return null;
+    state = true;
+    try {
+      return await ref.read(syncServiceProvider).run(creds);
+    } finally {
+      ref.invalidate(lastSyncProvider);
+      ref.invalidate(syncLogsProvider);
+      ref.invalidate(localCountsProvider);
+      if (ref.mounted) state = false;
+    }
   }
 }

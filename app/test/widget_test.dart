@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:controle_financeiro/data/credentials.dart';
+import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/main.dart';
 import 'package:controle_financeiro/providers.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,12 +29,24 @@ final fakeHttp = MockClient((req) async {
           {'id': 'a1', 'name': 'Banco Exemplo - IP', 'type': 'BANK'},
         ],
       });
+    case '/v2/transactions':
+      return json({
+        'results': [
+          {'id': 't1', 'date': '2026-12-01T12:00:00.000Z', 'description': 'Loja Exemplo', 'amount': -10},
+          {'id': 't2', 'date': '2026-12-02T12:00:00.000Z', 'description': 'Mercado Exemplo', 'amount': -20},
+        ],
+      });
   }
   return json({'message': 'not found'}, 404);
 });
 
 Widget app(CredentialsStore store) => ProviderScope(
   overrides: [
+    databaseProvider.overrideWith((ref) {
+      final db = AppDatabase(NativeDatabase.memory());
+      ref.onDispose(db.close);
+      return db;
+    }),
     credentialsStoreProvider.overrideWithValue(store),
     pluggyClientFactoryProvider.overrideWithValue(
       (c) =>
@@ -67,7 +81,10 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect((await store.load())!.clientSecret, 'segredo');
-    expect(find.textContaining('Credenciais configuradas'), findsOneWidget);
+    // a tela inicial sincroniza ao abrir
+    expect(find.text('Sincronizado com avisos: 2 transações de 1 contas.'), findsOneWidget);
+    expect(find.textContaining('falhou (ERROR)'), findsOneWidget);
+    expect(find.text('2 transações · 1 contas · 0 faturas'), findsOneWidget);
   });
 
   testWidgets('secret errado não é salvo', (tester) async {
@@ -87,12 +104,26 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(app(store));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Credenciais configuradas'), findsOneWidget);
+    expect(find.textContaining('Sincronizado com avisos'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Configurar Pluggy'));
     await tester.pumpAndSettle();
     expect(find.text('Já salvo. Deixe em branco para manter.'), findsOneWidget);
     expect(find.text('segredo'), findsNothing);
     expect(find.text(itemA), findsOneWidget);
+  });
+
+  testWidgets('puxar para atualizar sincroniza de novo e o log mostra as execuções', (tester) async {
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store));
+    await tester.pumpAndSettle();
+    expect(find.text('2 transações · 1 contas · 0 faturas'), findsOneWidget);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Log de sincronização'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sincronizado com avisos'), findsNWidgets(2));
   });
 }
