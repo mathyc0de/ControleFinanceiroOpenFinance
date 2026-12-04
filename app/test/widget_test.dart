@@ -43,7 +43,7 @@ final fakeHttp = MockClient((req) async {
 Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total}) => {
   'id': id,
   'date': '${date}T15:00:00.000Z',
-  'description': 'Compra $id',
+  'description': inst == null ? 'Compra $id' : 'Notebook $inst/$total',
   'amount': amount,
   'creditCardMetadata': {
     'paymentType': inst == null ? 'SINGLE' : 'INSTALLMENT',
@@ -189,7 +189,7 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(app(store));
     await tester.pumpAndSettle();
-    expect(find.text('Itens do mês: 2 · R\$ 30,00'), findsOneWidget);
+    expect(find.text('Conta: Pix e débitos até hoje · 2 · R\$ 30,00'), findsOneWidget);
 
     await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await tester.pumpAndSettle();
@@ -264,5 +264,70 @@ void main() {
     expect(find.byKey(const Key('billOfficial')), findsNothing);
     expect(find.text('Itens: R\$ 150,00 (2 itens)'), findsOneWidget);
     expect(find.textContaining('pendente'), findsNothing);
+  });
+
+  Future<void> toggle(WidgetTester tester, String id) async {
+    await tester.tap(find.byKey(Key('item-$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ignoreSwitch')));
+    await tester.pumpAndSettle();
+  }
+
+  String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
+
+  testWidgets('"Não contar" num Pix: sai dos gastos, fica riscado e sobrevive ao sync', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store));
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'total'), r'R$ 30,00');
+
+    await tester.tap(find.byKey(const Key('item-t2')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Vale só para este item.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ignoreSwitch')));
+    await tester.pumpAndSettle();
+
+    expect(textOf(tester, 'total'), r'R$ 10,00');
+    expect(find.text('Conta: Pix e débitos até hoje · 1 · R\$ 10,00 (+ R\$ 20,00 em "Não contar")'), findsOneWidget);
+    final title = tester.widget<Text>(
+      find.descendant(of: find.byKey(const Key('item-t2')), matching: find.text('Mercado Exemplo')),
+    );
+    expect(title.style?.decoration, TextDecoration.lineThrough);
+
+    // sincroniza de novo: a marcação continua
+    await tester.fling(find.byType(ListView).first, const Offset(0, 1200), 1000);
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'total'), r'R$ 10,00');
+
+    await toggle(tester, 't2'); // desmarca
+    expect(textOf(tester, 'total'), r'R$ 30,00');
+  });
+
+  testWidgets('"Não contar" numa parcela tira a compra inteira das faturas', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.credit_card));
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'billTotal'), r'R$ 380,00');
+
+    await tester.tap(find.byKey(const Key('item-x2')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Vale para todas as parcelas desta compra'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ignoreSwitch')));
+    await tester.pumpAndSettle();
+
+    expect(textOf(tester, 'billTotal'), r'R$ 280,00');
+    expect(textOf(tester, 'billOfficial'), r'R$ 380,00'); // o oficial do banco não muda
+    expect(find.text('"Não contar" (fora do total)'), findsOneWidget);
+    expect(find.text('Itens: R\$ 280,00 (2 itens)'), findsOneWidget);
+
+    // a parcela 3/5 da mesma compra, na próxima fatura, também sai
+    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.pumpAndSettle();
+    expect(find.text('Itens: R\$ 50,00 (1 item)'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'parcela 3/5 · .* · não conta$')), findsOneWidget);
   });
 }

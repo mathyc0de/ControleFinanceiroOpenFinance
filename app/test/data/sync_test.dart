@@ -5,6 +5,7 @@ import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/data/sync.dart';
+import 'package:controle_financeiro/domain/domain.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,6 +202,39 @@ void main() {
     expect(await db.select(db.budgetLimits).get(), hasLength(1));
     await db.setIgnored('a1', false);
     expect(await db.ignoredKeys(), {'compra-parcelada'});
+  });
+
+  test('"Não contar" numa parcela sobrevive ao sync e vale para as parcelas que chegarem', () async {
+    Map<String, Object?> parcela(String id, int n, String bill, {String status = 'POSTED'}) => {
+      ...tx(id, '2026-1${n - 1}-10', 100, status: status, bill: bill),
+      'description': 'Notebook $n/10',
+      'creditCardMetadata': {
+        'paymentType': 'INSTALLMENT',
+        'billForecastDate': bill,
+        'installmentNumber': n,
+        'totalInstallments': 10,
+        'purchaseDate': '2026-09-10T12:00:00.000Z',
+      },
+    };
+    fake.txs['cartaoA'] = [parcela('n1', 1, '2026-11'), tx('av', '2026-11-12', 40, bill: '2026-12')];
+    await sync.run(creds);
+    final first = classifyAll(await db.allTransactions());
+    await db.setIgnored(first.firstWhere((t) => t.id == 'n1').key, true);
+    await db.setIgnored(first.firstWhere((t) => t.id == 'av').key, true);
+
+    // chega a parcela 2 (id novo), e a à vista continua
+    fake.txs['cartaoA'] = [
+      parcela('n1', 1, '2026-11'),
+      parcela('n2', 2, '2026-12', status: 'PENDING'),
+      tx('av', '2026-11-12', 40, bill: '2026-12'),
+      tx('outra', '2026-11-13', 25, bill: '2026-12'),
+    ];
+    await sync.run(creds);
+    final after = {
+      for (final t in classifyAll(await db.allTransactions(), ignoredKeys: await db.ignoredKeys())) t.id: t,
+    };
+    expect([after['n1']!.isIgnored, after['n2']!.isIgnored, after['av']!.isIgnored], [true, true, true]);
+    expect(after['outra']!.isIgnored, isFalse); // à vista: só o item marcado
   });
 
   test('faturas mescladas por id: as antigas ficam, a atual é atualizada', () async {

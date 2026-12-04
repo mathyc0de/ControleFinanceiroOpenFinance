@@ -152,3 +152,18 @@ final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
       ),
   ];
 });
+
+/// Marcações do usuário nas listas.
+final markActionsProvider = Provider<MarkActions>(MarkActions.new);
+
+class MarkActions {
+  MarkActions(this._ref);
+
+  final Ref _ref;
+
+  /// "Não contar" (#15). A chave é o `itemKey`: a compra parcelada inteira ou só o item.
+  Future<void> setIgnored(ClassifiedTx t, bool ignored) async {
+    await _ref.read(databaseProvider).setIgnored(t.key, ignored);
+    _ref.invalidate(localDataProvider);
+  }
+}

@@ -149,7 +149,8 @@ class AmountRow extends StatelessWidget {
   }
 }
 
-/// Um gasto lançado. "Não contar" aparece riscado e fora dos totais.
+/// Um gasto lançado. "Não contar" aparece riscado e fora dos totais; o toque abre a
+/// folha para marcar ou desmarcar.
 class ItemTile extends StatelessWidget {
   const ItemTile(this.t, this.account, {super.key});
 
@@ -159,19 +160,69 @@ class ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strike = t.isIgnored ? const TextStyle(decoration: TextDecoration.lineThrough) : null;
-    final n = t.tx.installmentNumber;
     final parts = [
       shortDate(t.localDate),
       accountLabel(t.accountType, account?.name ?? ''),
-      if (n != null && t.isInstallment) 'parcela $n/${t.tx.totalInstallments ?? '?'}',
+      ?installmentLabel(t),
       t.categoryPt,
       if (t.status == 'PENDING') 'pendente',
+      if (t.isIgnored) 'não conta',
     ];
     return ListTile(
+      key: Key('item-${t.id}'),
       dense: true,
       title: Text(t.description, style: strike),
       subtitle: Text(parts.join(' · ')),
       trailing: Text(brl(t.value), style: strike),
+      onTap: () => showModalBottomSheet<void>(context: context, builder: (_) => IgnoreSheet(t)),
+    );
+  }
+}
+
+/// "parcela 2/10" (null se não for parcelada).
+String? installmentLabel(ClassifiedTx t) {
+  final n = t.tx.installmentNumber;
+  return n != null && t.isInstallment ? 'parcela $n/${t.tx.totalInstallments ?? '?'}' : null;
+}
+
+/// Folha de um item: o interruptor "Não contar" e a que ele se aplica.
+class IgnoreSheet extends ConsumerWidget {
+  const IgnoreSheet(this.t, {super.key});
+
+  final ClassifiedTx t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scope = t.isInstallment
+        ? 'Vale para todas as parcelas desta compra, nas faturas atuais e futuras.'
+        : 'Vale só para este item.';
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(t.description, style: Theme.of(context).textTheme.titleMedium),
+              subtitle: Text([shortDate(t.localDate), ?installmentLabel(t), t.categoryPt].join(' · ')),
+              trailing: Text(brl(t.value), style: Theme.of(context).textTheme.titleMedium),
+            ),
+            SwitchListTile(
+              key: const Key('ignoreSwitch'),
+              title: const Text('Não contar'),
+              subtitle: Text(
+                'Tira dos gastos do mês, das faturas, do resumo e do orçamento; continua na lista, riscado. '
+                '$scope',
+              ),
+              value: t.isIgnored,
+              onChanged: (v) async {
+                await ref.read(markActionsProvider).setIgnored(t, v);
+                if (context.mounted) Navigator.of(context).pop();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

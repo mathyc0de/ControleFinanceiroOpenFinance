@@ -75,11 +75,31 @@ class MonthTab extends ConsumerWidget {
           ],
         ),
       ),
-      SectionTitle(
-        'Itens do mês: ${fc.itemsCount} · ${brl(fc.itemsTotal)}'
-        '${fc.ignoredTotal != 0 ? ' (+ ${brl(fc.ignoredTotal)} em "Não contar")' : ''}',
+      ..._itemSection(
+        'Cartão: fatura que vence em ${monthLabel(fc.month)}',
+        fc.items.where((t) => t.isCard).toList(),
+        accounts,
+        'Nenhuma compra nesta fatura.',
       ),
-      ItemsCard(items: fc.items, accounts: accounts, empty: 'Nenhum gasto lançado neste mês.'),
+      ..._itemSection(
+        'Conta: Pix e débitos até hoje',
+        fc.items.where((t) => !t.isCard).toList(),
+        accounts,
+        'Nenhum Pix ou débito neste mês.',
+      ),
+    ];
+  }
+
+  /// "Cartão: ... · 3 · R$ 120,00 (+ R$ 50,00 em "Não contar")" e a lista.
+  List<Widget> _itemSection(String title, List<ClassifiedTx> items, Map<String, Account> accounts, String empty) {
+    final own = items.where((t) => !t.isIgnored);
+    final ignored = round2(sumOf(items.where((t) => t.isIgnored), (t) => t.value));
+    return [
+      SectionTitle(
+        '$title · ${own.length} · ${brl(round2(sumOf(own, (t) => t.value)))}'
+        '${ignored != 0 ? ' (+ ${brl(ignored)} em "Não contar")' : ''}',
+      ),
+      ItemsCard(items: items, accounts: accounts, empty: empty),
     ];
   }
 
