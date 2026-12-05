@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/connection_check.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// Lista das cobranças recorrentes (#16), com criar, editar e apagar.
@@ -13,48 +14,68 @@ class RecurringsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(localDataProvider);
+    final c = context.colors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Recorrentes')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => openRecurringForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Nova recorrente'),
+      appBar: AppBar(
+        title: const Text('Recorrentes'),
+        actions: [
+          IconButton(
+            tooltip: 'Nova recorrente',
+            icon: const Icon(Icons.add_rounded, size: 22),
+            style: IconButton.styleFrom(backgroundColor: c.fillSecondary, fixedSize: const Size(36, 36)),
+            onPressed: () => openRecurringForm(context),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: switch (data) {
-        AsyncData(value: final d) when d.recurrings.isEmpty => const Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Nenhuma recorrente ainda.\n\n'
-            'Uma recorrente (assinatura, aluguel, plano) entra prevista na fatura aberta do cartão '
-            'ou no mês da conta até a cobrança real chegar; aí vale o valor real.\n\n'
-            'Crie uma aqui ou toque numa transação e escolha "Marcar como recorrente".',
-          ),
-        ),
-        AsyncData(value: final d) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+        AsyncData(value: final d) when d.recurrings.isEmpty => ListView(
+          padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
           children: [
-            Card(
-              child: Column(
-                children: [
-                  for (final r in d.recurrings)
-                    ListTile(
-                      key: Key('recurring-${r.id}'),
-                      leading: Icon(r.isCard ? Icons.credit_card : Icons.account_balance),
-                      title: Text(r.name),
-                      subtitle: Text(
-                        '${d.accounts[r.accountId] == null ? 'conta removida' : accountLabel(r.accountType, d.accounts[r.accountId]!.name)}'
-                        ' · reconhece "${r.matchText}"',
-                      ),
-                      trailing: Text(brl(r.amount), style: Theme.of(context).textTheme.titleMedium),
-                      onTap: () => openRecurringForm(context, editing: r),
-                    ),
-                ],
+            Center(child: IconTile(Icons.event_repeat_rounded)),
+            const SizedBox(height: 16),
+            Text(
+              'Nenhuma recorrente ainda.\n\n'
+              'Uma recorrente (assinatura, aluguel, plano) entra prevista na fatura aberta do cartão '
+              'ou no mês da conta até a cobrança real chegar; aí vale o valor real.\n\n'
+              'Crie uma aqui ou toque numa transação e escolha "Marcar como recorrente".',
+              textAlign: TextAlign.center,
+              style: AppText.subheadline.copyWith(color: c.labelSecondary),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: () => openRecurringForm(context),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Nova recorrente'),
               ),
             ),
           ],
         ),
+        AsyncData(value: final d) => ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          children: [
+            Section(
+              footer: 'A cobrança real substitui a prevista quando chega.',
+              children: [
+                for (final r in d.recurrings)
+                  ListTile(
+                    key: Key('recurring-${r.id}'),
+                    leading: IconTile(r.isCard ? Icons.credit_card_rounded : Icons.account_balance_rounded),
+                    title: Text(r.name),
+                    subtitle: Text(
+                      '${d.accounts[r.accountId] == null ? 'conta removida' : accountLabel(r.accountType, d.accounts[r.accountId]!.name)}'
+                      ' · reconhece "${r.matchText}"',
+                    ),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(brl(r.amount)), const Chevron()]),
+                    onTap: () => openRecurringForm(context, editing: r),
+                  ),
+              ],
+            ),
+          ],
+        ),
         AsyncError(:final error) => Center(child: Text('Erro ao ler os dados: $error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(child: Spinner()),
       },
     );
   }
@@ -144,12 +165,16 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Apagar recorrente?'),
-        content: Text('"${widget.editing!.name}" deixa de aparecer prevista. As transações reais não mudam.'),
+      builder: (c) => AppAlert(
+        title: 'Apagar recorrente?',
+        message: '"${widget.editing!.name}" deixa de aparecer prevista. As transações reais não mudam.',
         actions: [
-          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Apagar')),
+          TextButton(style: grayButton(c), onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancelar')),
+          FilledButton(
+            style: destructiveButton(c),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Apagar'),
+          ),
         ],
       ),
     );
@@ -181,11 +206,15 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
         title: Text(widget.editing == null ? 'Nova recorrente' : 'Editar recorrente'),
         actions: [
           if (widget.editing != null)
-            IconButton(tooltip: 'Apagar', icon: const Icon(Icons.delete_outline), onPressed: _delete),
+            IconButton(
+              tooltip: 'Apagar',
+              icon: Icon(Icons.delete_rounded, color: context.colors.negative),
+              onPressed: _delete,
+            ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           TextField(
             key: const Key('recName'),
@@ -197,6 +226,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             key: const Key('recAmount'),
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontFeatures: tabular),
             decoration: const InputDecoration(labelText: 'Valor previsto', prefixText: 'R\$ '),
           ),
           const SizedBox(height: 12),
@@ -204,6 +234,8 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             key: const Key('recAccount'),
             initialValue: accounts.any((a) => a.id == _accountId) ? _accountId : null,
             decoration: const InputDecoration(labelText: 'Cartão ou conta'),
+            borderRadius: BorderRadius.circular(12),
+            icon: const Icon(Icons.unfold_more_rounded),
             items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(accountLabel(a.type, a.name)))],
             onChanged: (v) => setState(() => _accountId = v),
           ),
@@ -226,13 +258,18 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
                         'a última em ${shortDate(last!.localDate)}: ${last.description} (${brl(last.value)}).',
               key: const Key('recPreview'),
               style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.start,
             ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(_error!, style: AppText.subheadline.copyWith(color: context.colors.negative)),
           ],
           const SizedBox(height: 24),
-          FilledButton(onPressed: _save, child: const Text('Salvar')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), textStyle: AppText.headline),
+            onPressed: _save,
+            child: const Text('Salvar'),
+          ),
         ],
       ),
     );

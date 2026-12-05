@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/device_auth.dart';
 import '../providers.dart';
+import 'design.dart';
 
 /// Com o bloqueio ligado, cobre o app inteiro (todas as rotas, diálogos e folhas) ao
 /// abrir e sempre que ele vai para o segundo plano, até a biometria/PIN do aparelho.
@@ -92,7 +93,8 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
         ),
         if (_locked == true) _LockScreen(busy: _authenticating, error: _error, onUnlock: _unlock),
         if (_covered && _locked != true) const _PrivacyCover(),
-        if (_locked == null && !enabled.hasError) const ColoredBox(color: Colors.white, child: SizedBox.expand()),
+        if (_locked == null && !enabled.hasError)
+          ColoredBox(color: context.colors.bgGrouped, child: const SizedBox.expand()),
       ],
     );
   }
@@ -107,33 +109,42 @@ class _LockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final c = context.colors;
     return Scaffold(
       key: const Key('lockScreen'),
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 16),
-                Text('Controle Financeiro bloqueado', style: text.titleLarge, textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                const Text('Use a biometria ou o PIN do aparelho.', textAlign: TextAlign.center),
+                const _LockGlyph(),
+                const SizedBox(height: 20),
+                Text(
+                  'Controle Financeiro bloqueado',
+                  style: AppText.title2.copyWith(color: c.label),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Use a biometria ou o PIN do aparelho.',
+                  style: AppText.subheadline.copyWith(color: c.labelSecondary),
+                  textAlign: TextAlign.center,
+                ),
                 if (error != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Text(
                     error!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: AppText.subheadline.copyWith(color: c.negative),
                     textAlign: TextAlign.center,
                   ),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(220, 50), textStyle: AppText.headline),
                   onPressed: busy ? null : onUnlock,
-                  icon: const Icon(Icons.fingerprint),
+                  icon: const Icon(Icons.lock_open_rounded, size: 22),
                   label: const Text('Desbloquear'),
                 ),
               ],
@@ -145,6 +156,19 @@ class _LockScreen extends StatelessWidget {
   }
 }
 
+/// O cadeado num círculo verde-azulado claro.
+class _LockGlyph extends StatelessWidget {
+  const _LockGlyph();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 76,
+    height: 76,
+    decoration: BoxDecoration(color: context.colors.accentFill, shape: BoxShape.circle),
+    child: Icon(Icons.lock_rounded, size: 40, color: context.colors.accent),
+  );
+}
+
 /// Tela neutra enquanto o app está inativo (sem valores na miniatura do sistema).
 class _PrivacyCover extends StatelessWidget {
   const _PrivacyCover();
@@ -152,7 +176,7 @@ class _PrivacyCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     key: const Key('privacyCover'),
-    color: Theme.of(context).colorScheme.surface,
-    child: Center(child: Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.primary)),
+    color: context.colors.bgGrouped,
+    child: const Center(child: _LockGlyph()),
   );
 }

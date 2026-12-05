@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sync.dart';
 import '../providers.dart';
+import 'design.dart';
 
 /// "04/12/2026 18:30" no horário do aparelho.
 String shortDateTime(DateTime d) {
@@ -12,9 +13,9 @@ String shortDateTime(DateTime d) {
 }
 
 (IconData, Color) syncStatusIcon(BuildContext context, SyncStatus status) => switch (status) {
-  SyncStatus.ok => (Icons.check_circle, Colors.green.shade700),
-  SyncStatus.partial => (Icons.warning_amber, Colors.orange.shade800),
-  SyncStatus.error => (Icons.error, Theme.of(context).colorScheme.error),
+  SyncStatus.ok => (Icons.check_circle_rounded, context.colors.positive),
+  SyncStatus.partial => (Icons.warning_rounded, context.colors.warning),
+  SyncStatus.error => (Icons.error_rounded, context.colors.negative),
 };
 
 /// Resultado de uma execução do sync: resumo, quando e os avisos.
@@ -25,23 +26,27 @@ class SyncResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = syncStatusIcon(context, result.status);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListTile(
-              leading: Icon(icon, color: color),
-              title: Text(result.summary),
-              subtitle: Text(shortDateTime(result.finishedAt)),
-            ),
-            for (final e in result.errors)
-              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('• $e')),
-          ],
+    final c = context.colors;
+    final tone = switch (result.status) {
+      SyncStatus.ok => Tone.positive,
+      SyncStatus.partial => Tone.warning,
+      SyncStatus.error => Tone.negative,
+    };
+    final (icon, _) = syncStatusIcon(context, result.status);
+    return Section(
+      separated: false,
+      children: [
+        ListTile(
+          leading: IconTile(icon, tone: tone),
+          title: Text(result.summary),
+          subtitle: Text(shortDateTime(result.finishedAt), style: const TextStyle(fontFeatures: tabular)),
         ),
-      ),
+        for (final e in result.errors)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(58, 0, 16, 10),
+            child: Text('• $e', style: AppText.subheadline.copyWith(color: c.label)),
+          ),
+      ],
     );
   }
 }
@@ -58,11 +63,11 @@ class SyncLogPage extends ConsumerWidget {
       body: switch (logs) {
         AsyncData(value: final l) when l.isEmpty => const Center(child: Text('Nenhuma sincronização ainda.')),
         AsyncData(value: final l) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [for (final r in l) SyncResultCard(result: r)],
         ),
         AsyncError(:final error) => Center(child: Text('Erro ao ler o log: $error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(child: Spinner()),
       },
     );
   }

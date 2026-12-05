@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:controle_financeiro/data/credentials.dart';
@@ -6,6 +7,7 @@ import 'package:controle_financeiro/data/device_auth.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/main.dart';
 import 'package:controle_financeiro/providers.dart';
+import 'package:controle_financeiro/ui/widgets.dart' show shownValue;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -172,7 +174,41 @@ void tallScreen(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+class _Source extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
 void main() {
+  test('shownValue: ao recarregar mostra o valor anterior; com erro, nada', () async {
+    var gate = Completer<int>();
+    final source = NotifierProvider<_Source, int>(_Source.new);
+    final derived = FutureProvider<int>((ref) {
+      ref.watch(source);
+      return gate.future;
+    });
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    c.listen(derived, (_, _) {});
+    gate.complete(1);
+    await c.read(derived.future);
+    expect(shownValue(c.read(derived)), 1);
+
+    gate = Completer<int>();
+    c.read(source.notifier).bump(); // dependência mudou: recalcula
+    final reloading = c.read(derived);
+    expect(reloading.isLoading, isTrue);
+    expect(shownValue(reloading), 1);
+
+    final failing = FutureProvider<int>((ref) async => throw StateError('falhou'));
+    c.listen(failing, (_, _) {});
+    await c.read(failing.future).then((_) {}, onError: (_) {});
+    expect(c.read(failing).hasError, isTrue);
+    expect(shownValue(c.read(failing)), isNull);
+  });
+
   testWidgets('primeira abertura: configura, testa a conexão e salva', (tester) async {
     final store = MemoryCredentialsStore();
     await tester.pumpWidget(app(store));
@@ -198,7 +234,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await store.load())!.clientSecret, 'segredo');
     // a tela inicial sincroniza ao abrir
-    expect(find.text('Mês atual · dez/2026'), findsOneWidget);
+    expect(find.text('dezembro de 2026'), findsOneWidget); // subtítulo do título grande "Mês atual"
     expect(find.textContaining('Atualizado em 04/12/2026'), findsOneWidget);
     expect(find.textContaining('· 1 aviso'), findsOneWidget);
     expect(find.text('Informe o salário'), findsOneWidget);
@@ -241,7 +277,7 @@ void main() {
     await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Log de sincronização'));
+    await tester.tap(find.textContaining('Atualizado em')); // a linha do sync abre o log
     await tester.pumpAndSettle();
     expect(find.textContaining('Sincronizado com avisos'), findsNWidgets(2));
   });
@@ -354,6 +390,30 @@ void main() {
     expect(textOf(tester, 'total'), r'R$ 30,00');
   });
 
+  testWidgets('marcar "Não contar" não volta a lista para o topo', (tester) async {
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('item-t2')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    ScrollPosition position() => tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final before = position().pixels;
+    expect(before, greaterThan(0));
+
+    await tester.tap(find.byKey(const Key('item-t2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ignoreSwitch')));
+    // a lista continua na tela enquanto recalcula (o banco em memória é rápido demais para o
+    // estado "carregando" aparecer aqui; ver o teste de shownValue)
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(const Key('item-t2')), findsOneWidget);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Não conta'), findsOneWidget);
+    expect(position().pixels, before);
+  });
+
   testWidgets('"Não contar" numa parcela tira a compra inteira das faturas', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
@@ -378,7 +438,8 @@ void main() {
     await tester.tap(find.text('Próxima · jan/2027'));
     await tester.pumpAndSettle();
     expect(find.text('Itens: R\$ 50,00 (1 item)'), findsOneWidget);
-    expect(find.textContaining(RegExp(r'parcela 3/5 · .* · não conta$')), findsOneWidget);
+    expect(find.textContaining('parcela 3/5'), findsOneWidget);
+    expect(find.text('Não conta'), findsOneWidget); // selo, não texto na linha
   });
 
   Future<void> fillRecurring(
@@ -519,7 +580,8 @@ void main() {
     expect(find.text('Conta — recorrentes previstas (estimativa)'), findsOneWidget);
     expect(find.text('Aluguel (R\$ 1.200,00); ainda não saíram em dez/2026'), findsOneWidget);
     expect(textOf(tester, 'total'), r'R$ 1.230,00');
-    expect(find.text('prevista · Conta · Banco Exemplo'), findsOneWidget);
+    expect(find.text('Conta · Banco Exemplo'), findsOneWidget);
+    expect(find.text('Prevista'), findsOneWidget); // selo
   });
 
   testWidgets('resumo: KPIs, categorias, favorecidos, série com tabela e conferência', (tester) async {
@@ -661,7 +723,7 @@ void main() {
     auth.error = null;
     await tester.tap(find.text('Desbloquear'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Mês atual ·'), findsOneWidget);
+    expect(find.text('dezembro de 2026'), findsOneWidget);
   });
 
   testWidgets('aparelho sem biometria nem PIN: não liga o bloqueio', (tester) async {
@@ -694,7 +756,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 100,00');
     expect(find.text('Notebook 2/10'), findsOneWidget);
-    expect(find.textContaining('prevista: o banco ainda não mandou'), findsOneWidget);
+    expect(find.text('Prevista'), findsOneWidget); // selo da parcela que o banco ainda não mandou
     expect(find.text('1 parcela; 1 prevista (o banco ainda não mandou)'), findsOneWidget);
 
     // "Não contar" na prevista vale para a compra inteira

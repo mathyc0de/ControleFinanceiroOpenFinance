@@ -5,12 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/connection_check.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
+import 'design.dart';
 import 'widgets.dart';
-
-/// Cores das séries (paleta validada para daltonismo; o laranja fica abaixo de 3:1
-/// de contraste no fundo claro, por isso o gráfico tem legenda e tabela).
-const Color spentColor = Color(0xFF257DE0);
-const Color incomeColor = Color(0xFFF47230);
 
 /// "1,2 mil", "15 mil", "800" (eixo do gráfico, em reais).
 String compactBrl(double v) {
@@ -36,127 +32,163 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
   Widget build(BuildContext context) {
     final data = ref.watch(localDataProvider);
     final today = todayLocal(ref.watch(clockProvider)());
-    final view = data.value == null ? null : summaryOf(data.value!, _month, today);
-    return TabList(children: view == null ? asyncPlaceholder(data) : _content(context, data.value!, view));
+    final shown = shownValue(data);
+    final view = shown == null ? null : summaryOf(shown, _month, today);
+    return TabList(
+      title: 'Resumo',
+      subtitle: view == null ? null : _monthPicker(context, view),
+      children: view == null ? asyncPlaceholder(data) : _content(context, shown!, view),
+    );
+  }
+
+  /// O mês do resumo, como um menu no subtítulo.
+  Widget _monthPicker(BuildContext context, SummaryView v) {
+    final c = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: PopupMenuButton<String>(
+        key: const Key('summaryMonth'),
+        tooltip: 'Mês',
+        initialValue: v.month,
+        onSelected: (m) => setState(() => _month = m),
+        itemBuilder: (_) => [for (final m in v.months) PopupMenuItem(value: m, child: Text(monthLabel(m)))],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(longMonthLabel(v.month), style: AppText.subheadline.copyWith(color: c.accent)),
+              Icon(Icons.expand_more_rounded, size: 18, color: c.accent),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   List<Widget> _content(BuildContext context, LocalData data, SummaryView v) {
-    final text = Theme.of(context).textTheme;
+    final c = context.colors;
     final cards = {for (final c in v.checks) c.accountId};
     return [
-      DropdownButtonFormField<String>(
-        key: const Key('summaryMonth'),
-        initialValue: v.month,
-        decoration: const InputDecoration(labelText: 'Mês', border: OutlineInputBorder()),
-        items: [for (final m in v.months) DropdownMenuItem(value: m, child: Text(monthLabel(m)))],
-        onChanged: (m) => setState(() => _month = m),
-      ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
+      _Kpi('Gasto no mês', v.spent, valueKey: const Key('kpiSpent'), lead: true),
+      const SizedBox(height: 8),
       IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _Kpi('Gasto no mês', v.spent, valueKey: const Key('kpiSpent'), big: true)),
             Expanded(child: _Kpi('Mês anterior', v.previous, valueKey: const Key('kpiPrevious'))),
+            const SizedBox(width: 8),
             Expanded(child: _Kpi('Entradas', v.income, valueKey: const Key('kpiIncome'))),
           ],
         ),
       ),
-      SectionTitle('Gasto por categoria — ${monthLabel(v.month)}'),
-      Card(
-        child: v.categories.isEmpty
-            ? const ListTile(title: Text('Nenhum gasto neste mês.'))
-            : Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: _CategoryBars(v.categories)),
+      Section(
+        header: 'Gasto por categoria — ${monthLabel(v.month)}',
+        prominent: true,
+        padded: v.categories.isNotEmpty,
+        children: [
+          if (v.categories.isEmpty)
+            const ListTile(title: Text('Nenhum gasto neste mês.'))
+          else
+            _CategoryBars(v.categories),
+        ],
       ),
-      const SectionTitle('Maiores favorecidos'),
-      Card(
-        child: v.top.isEmpty
-            ? const ListTile(title: Text('Nenhum gasto neste mês.'))
-            : Column(
-                children: [
-                  for (final (i, r) in v.top.indexed)
-                    ListTile(
-                      dense: true,
-                      leading: Text('${i + 1}', style: text.bodyLarge),
-                      title: Text(r.counterparty),
-                      subtitle: Text('${r.count} ${r.count == 1 ? 'transação' : 'transações'}'),
-                      trailing: Text(brl(r.total), style: text.bodyLarge),
-                    ),
-                ],
-              ),
-      ),
-      const SectionTitle('Gastos × entradas — últimos 12 meses'),
-      Card(
-        child: Padding(padding: const EdgeInsets.fromLTRB(8, 12, 16, 8), child: _SeriesChart(v.series)),
-      ),
-      const SectionTitle('Conferência das faturas'),
-      Card(
-        child: v.checks.isEmpty
-            ? const ListTile(title: Text('Nenhuma fatura oficial ainda.'))
-            : Column(
-                children: [
-                  for (final r in v.checks)
-                    ListTile(
-                      dense: true,
-                      leading: r.difference.abs() <= 0.015
-                          ? Icon(Icons.check_circle_outline, color: Colors.green.shade700)
-                          : Icon(Icons.info_outline, color: Colors.orange.shade800),
-                      title: Text(
-                        monthLabel(r.billMonth) +
-                            (cards.length > 1
-                                ? ' · ${accountLabel(accountTypeCredit, data.accounts[r.accountId]?.name ?? '')}'
-                                : ''),
+      Section(
+        header: 'Maiores favorecidos',
+        prominent: true,
+        children: v.top.isEmpty
+            ? [const ListTile(title: Text('Nenhum gasto neste mês.'))]
+            : [
+                for (final (i, r) in v.top.indexed)
+                  ListTile(
+                    leading: SizedBox(
+                      width: 24,
+                      child: Text(
+                        '${i + 1}',
+                        textAlign: TextAlign.center,
+                        style: AppText.headline.copyWith(color: c.labelSecondary, fontFeatures: tabular),
                       ),
-                      subtitle: Text(
-                        'transações ${brl(r.transactions)}'
-                        '${r.difference.abs() <= 0.015 ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
-                      ),
-                      trailing: Text(brl(r.total), style: text.bodyLarge),
                     ),
-                ],
-              ),
+                    title: Text(r.counterparty),
+                    subtitle: Text('${r.count} ${r.count == 1 ? 'transação' : 'transações'}'),
+                    trailing: Text(brl(r.total)),
+                  ),
+              ],
       ),
-      Padding(
-        padding: const EdgeInsets.all(8),
-        child: Text(
-          'Total oficial da fatura × soma das transações atribuídas a ela (inclusive as "Não contar"); até 1 centavo de diferença confere.',
-          style: text.bodySmall,
-        ),
+      Section(
+        header: 'Gastos × entradas — últimos 12 meses',
+        prominent: true,
+        children: [Padding(padding: const EdgeInsets.fromLTRB(8, 16, 16, 0), child: _SeriesChart(v.series))],
+      ),
+      Section(
+        header: 'Conferência das faturas',
+        prominent: true,
+        footer:
+            'Total oficial da fatura × soma das transações atribuídas a ela (inclusive as "Não contar"); '
+            'até 1 centavo de diferença confere.',
+        children: v.checks.isEmpty
+            ? [const ListTile(title: Text('Nenhuma fatura oficial ainda.'))]
+            : [
+                for (final r in v.checks)
+                  ListTile(
+                    leading: r.difference.abs() <= 0.015
+                        ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
+                        : const IconTile(Icons.info_rounded, tone: Tone.warning),
+                    title: Text(
+                      monthLabel(r.billMonth) +
+                          (cards.length > 1
+                              ? ' · ${accountLabel(accountTypeCredit, data.accounts[r.accountId]?.name ?? '')}'
+                              : ''),
+                    ),
+                    subtitle: Text(
+                      'transações ${brl(r.transactions)}'
+                      '${r.difference.abs() <= 0.015 ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
+                    ),
+                    trailing: Text(brl(r.total)),
+                  ),
+              ],
       ),
     ];
   }
 }
 
 class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, {required this.valueKey, this.big = false});
+  const _Kpi(this.label, this.value, {required this.valueKey, this.lead = false});
 
   final Key valueKey;
   final String label;
   final double value;
-  final bool big;
+  final bool lead;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: text.bodySmall),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                brl(value),
-                key: valueKey,
-                style: (big ? text.titleLarge : text.titleMedium)?.copyWith(fontWeight: FontWeight.bold),
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppText.caption1.copyWith(color: lead ? c.accent : c.labelSecondary, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              brl(value),
+              key: valueKey,
+              style: (lead ? AppText.largeTitle : AppText.title2).copyWith(
+                color: c.label,
+                fontWeight: FontWeight.w700,
+                fontFeatures: tabular,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -180,47 +212,53 @@ class _CategoryBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final track = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final c = context.colors;
     final rows = all.where((r) => r.current.abs() > 0.005).toList();
     final onlyPrevious = all.where((r) => r.current.abs() <= 0.005).toList();
     final maxValue = rows.fold<double>(0, (m, r) => r.current > m ? r.current : m);
     return Column(
       children: [
         if (rows.isEmpty) const ListTile(contentPadding: EdgeInsets.zero, title: Text('Nenhum gasto neste mês.')),
-        for (final r in rows)
+        for (final (i, r) in rows.indexed)
           Padding(
             key: Key('cat-${r.category}'),
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Expanded(child: Text(r.category)),
-                    Text(brl(r.current), style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(
+                      brl(r.current),
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w600, fontFeatures: tabular),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 LayoutBuilder(
-                  builder: (_, c) {
+                  builder: (_, box) {
                     final frac = maxValue > 0 && r.current > 0 ? r.current / maxValue : 0.0;
                     return Stack(
                       children: [
                         Container(
                           height: 8,
-                          decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(4)),
                         ),
                         Container(
-                          width: c.maxWidth * frac,
+                          width: box.maxWidth * frac,
                           height: 8,
-                          decoration: BoxDecoration(color: spentColor, borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: c.chartSpent, borderRadius: BorderRadius.circular(4)),
                         ),
                       ],
                     );
                   },
                 ),
-                const SizedBox(height: 2),
-                Text('mês anterior ${brl(r.previous)} · ${_change(r.change)}', style: text.bodySmall),
+                const SizedBox(height: 4),
+                Text(
+                  'mês anterior ${brl(r.previous)} · ${_change(r.change)}',
+                  style: text.bodySmall?.copyWith(fontFeatures: tabular),
+                ),
               ],
             ),
           ),
@@ -231,7 +269,7 @@ class _CategoryBars extends StatelessWidget {
             title: Text(
               '${onlyPrevious.length} ${onlyPrevious.length == 1 ? 'categoria' : 'categorias'} '
               'só no mês anterior',
-              style: text.bodyMedium,
+              style: text.bodyMedium?.copyWith(color: c.labelSecondary),
             ),
             children: [
               for (final r in onlyPrevious)
@@ -259,18 +297,21 @@ class _SeriesChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final muted = text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    final grid = Theme.of(context).colorScheme.outlineVariant;
+    final c = context.colors;
+    final spentColor = c.chartSpent;
+    final incomeColor = c.chartIncome;
+    final muted = AppText.caption1.copyWith(color: c.labelSecondary, fontFeatures: tabular);
+    final grid = c.separatorOpaque;
     final maxY = series.fold<double>(0, (m, p) => [m, p.spent, p.income].reduce((a, b) => a > b ? a : b));
     final top = maxY <= 0 ? 1000.0 : maxY * 1.1;
     LineChartBarData line(Color color, double Function(MonthPoint) y) => LineChartBarData(
       spots: [for (final (i, p) in series.indexed) FlSpot(i.toDouble(), y(p))],
       color: color,
-      barWidth: 2,
+      barWidth: 2.5,
       isCurved: false,
       dotData: FlDotData(
         getDotPainter: (_, _, _, _) =>
-            FlDotCirclePainter(radius: 4, color: color, strokeWidth: 2, strokeColor: Colors.white),
+            FlDotCirclePainter(radius: 3.5, color: color, strokeWidth: 2, strokeColor: c.bgElevated),
       ),
     );
     return Column(
@@ -299,7 +340,7 @@ class _SeriesChart extends StatelessWidget {
               gridData: FlGridData(
                 drawVerticalLine: false,
                 horizontalInterval: top / 4,
-                getDrawingHorizontalLine: (_) => FlLine(color: grid, strokeWidth: 1),
+                getDrawingHorizontalLine: (_) => FlLine(color: grid, strokeWidth: 0.5),
               ),
               borderData: FlBorderData(show: false),
               titlesData: FlTitlesData(
@@ -342,12 +383,16 @@ class _SeriesChart extends StatelessWidget {
                   fitInsideVertically: true,
                   maxContentWidth: 180,
                   getTooltipColor: (_) => Theme.of(context).colorScheme.inverseSurface,
+                  tooltipBorderRadius: BorderRadius.circular(12),
                   getTooltipItems: (spots) => [
                     for (final s in spots)
                       LineTooltipItem(
                         '${s.barIndex == 0 ? '${monthLabel(series[s.x.round()].month)}\n' : ''}'
                         '${s.barIndex == 0 ? 'Gastos' : 'Entradas'}: ${brl(s.y)}',
-                        TextStyle(color: Theme.of(context).colorScheme.onInverseSurface, fontSize: 12),
+                        AppText.footnote.copyWith(
+                          color: Theme.of(context).colorScheme.onInverseSurface,
+                          fontFeatures: tabular,
+                        ),
                       ),
                   ],
                 ),
@@ -358,8 +403,8 @@ class _SeriesChart extends StatelessWidget {
         ),
         ExpansionTile(
           key: const Key('seriesTable'),
-          title: const Text('Ver tabela'),
           tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+          title: const Text('Ver tabela'),
           children: [
             Table(
               columnWidths: const {0: FlexColumnWidth(1.2), 1: FlexColumnWidth(), 2: FlexColumnWidth()},
@@ -375,8 +420,8 @@ class _SeriesChart extends StatelessWidget {
                   TableRow(
                     children: [
                       _cell(monthLabel(p.month), text.bodySmall),
-                      _cell(brl(p.spent), text.bodySmall, right: true),
-                      _cell(brl(p.income), text.bodySmall, right: true),
+                      _cell(brl(p.spent), text.bodySmall?.copyWith(fontFeatures: tabular), right: true),
+                      _cell(brl(p.income), text.bodySmall?.copyWith(fontFeatures: tabular), right: true),
                     ],
                   ),
               ],
@@ -394,7 +439,7 @@ class _SeriesChart extends StatelessWidget {
       Container(
         width: 12,
         height: 12,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
       ),
       const SizedBox(width: 6),
       Text(label, style: text.bodySmall),

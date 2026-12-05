@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/domain.dart';
 import '../providers.dart';
+import 'design.dart';
 import 'widgets.dart';
 
 /// Aba "Mês atual": salário, gastos do mês, "Resta no mês", o detalhamento e os itens
@@ -13,98 +14,119 @@ class MonthTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(currentMonthProvider);
+    final now = monthOf(todayLocal(ref.watch(clockProvider)()));
     return TabList(
-      children: switch (month) {
-        AsyncData(value: final fc?) => _month(context, ref, fc),
-        _ => asyncPlaceholder(month),
+      title: 'Mês atual',
+      subtitle: Text(longMonthLabel(now)),
+      children: switch (shownValue(month)) {
+        final fc? => _month(context, ref, fc),
+        null => asyncPlaceholder(month),
       },
     );
   }
 
   List<Widget> _month(BuildContext context, WidgetRef ref, MonthForecast fc) {
+    final c = context.colors;
     final accounts = ref.watch(localDataProvider).value?.accounts ?? const {};
     final hasSalary = (ref.watch(salaryProvider).value ?? 0) > 0;
-    final text = Theme.of(context).textTheme;
     void edit() => _editSalary(context, ref);
     return [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Resta no mês', style: text.titleMedium),
-              const SizedBox(height: 4),
-              if (hasSalary)
+      Section(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  brl(fc.remaining),
-                  key: const Key('remaining'),
-                  style: text.headlineMedium?.copyWith(
-                    color: fc.remaining < 0 ? Theme.of(context).colorScheme.error : null,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-              else
-                FilledButton.tonal(onPressed: edit, child: const Text('Informe o salário')),
-              const Divider(height: 24),
-              AmountRow(
-                label: 'Salário líquido mensal',
-                value: hasSalary ? brl(fc.salary) : '—',
-                trailing: IconButton(
-                  key: const Key('editSalary'),
-                  tooltip: 'Alterar salário',
-                  icon: const Icon(Icons.edit, size: 20),
-                  onPressed: edit,
+                  'Resta no mês',
+                  style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
                 ),
-              ),
-              AmountRow(label: 'Gastos do mês', value: brl(fc.total), valueKey: const Key('total')),
-            ],
+                const SizedBox(height: 2),
+                if (hasSalary)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      brl(fc.remaining),
+                      key: const Key('remaining'),
+                      style: AppText.amountHero.copyWith(color: fc.remaining < 0 ? c.negative : c.label),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: FilledButton.tonal(onPressed: edit, child: const Text('Informe o salário')),
+                  ),
+              ],
+            ),
           ),
-        ),
+          AmountRow(
+            label: 'Salário líquido mensal',
+            value: hasSalary ? brl(fc.salary) : '—',
+            trailing: IconButton(
+              key: const Key('editSalary'),
+              tooltip: 'Alterar salário',
+              icon: const Icon(Icons.edit_rounded, size: 20),
+              onPressed: edit,
+            ),
+          ),
+          AmountRow(label: 'Gastos do mês', value: brl(fc.total), valueKey: const Key('total'), bold: true),
+        ],
       ),
-      const SectionTitle('Detalhamento dos gastos do mês'),
-      Card(
-        child: Column(
-          children: [
-            for (final l in fc.lines)
-              ListTile(
-                title: Text(l.estimate ? '${l.label} (estimativa)' : l.label),
-                subtitle: Text(l.detail),
-                trailing: Text(brl(l.amount), style: text.bodyLarge),
-              ),
-          ],
-        ),
+      Section(
+        header: 'Detalhamento dos gastos do mês',
+        prominent: true,
+        children: [
+          for (final l in fc.lines)
+            ListTile(
+              title: Text(l.estimate ? '${l.label} (estimativa)' : l.label),
+              subtitle: Text(l.detail),
+              trailing: Text(brl(l.amount)),
+            ),
+        ],
       ),
-      if (fc.predicted.isNotEmpty) ...[
-        SectionTitle('Recorrentes previstas: ${brl(round2(sumOf(fc.predicted, (r) => r.amount)))}'),
-        PredictedCard(predicted: fc.predicted, accounts: accounts),
-      ],
-      ..._itemSection(
+      if (fc.predicted.isNotEmpty)
+        PredictedSection(
+          header: 'Recorrentes previstas: ${brl(round2(sumOf(fc.predicted, (r) => r.amount)))}',
+          predicted: fc.predicted,
+          accounts: accounts,
+        ),
+      _itemSection(
         'Cartão: fatura que vence em ${monthLabel(fc.month)}',
         fc.items.where((t) => t.isCard).toList(),
         accounts,
         'Nenhuma compra nesta fatura.',
       ),
-      ..._itemSection(
+      _itemSection(
         'Conta: Pix e débitos até hoje',
         fc.items.where((t) => !t.isCard).toList(),
         accounts,
         'Nenhum Pix ou débito neste mês.',
+        footer: 'Toque num item para não contar ou marcar como recorrente.',
       ),
     ];
   }
 
   /// "Cartão: ... · 3 · R$ 120,00 (+ R$ 50,00 em "Não contar")" e a lista.
-  List<Widget> _itemSection(String title, List<ClassifiedTx> items, Map<String, Account> accounts, String empty) {
+  Widget _itemSection(
+    String title,
+    List<ClassifiedTx> items,
+    Map<String, Account> accounts,
+    String empty, {
+    String? footer,
+  }) {
     final own = items.where((t) => !t.isIgnored);
     final ignored = round2(sumOf(items.where((t) => t.isIgnored), (t) => t.value));
-    return [
-      SectionTitle(
-        '$title · ${own.length} · ${brl(round2(sumOf(own, (t) => t.value)))}'
-        '${ignored != 0 ? ' (+ ${brl(ignored)} em "Não contar")' : ''}',
-      ),
-      ItemsCard(items: items, accounts: accounts, empty: empty),
-    ];
+    return ItemsSection(
+      header:
+          '$title · ${own.length} · ${brl(round2(sumOf(own, (t) => t.value)))}'
+          '${ignored != 0 ? ' (+ ${brl(ignored)} em "Não contar")' : ''}',
+      footer: footer,
+      items: items,
+      accounts: accounts,
+      empty: empty,
+    );
   }
 
   Future<void> _editSalary(BuildContext context, WidgetRef ref) async {
@@ -153,26 +175,24 @@ class _SalaryDialogState extends State<_SalaryDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Salário líquido mensal'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          key: const Key('salaryField'),
-          controller: _ctrl,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(prefixText: 'R\$ ', hintText: '5.000,00', errorText: _error),
-          onSubmitted: (_) => _save(),
-        ),
-        const SizedBox(height: 8),
-        const Text('Vale para todos os meses até você mudar. Deixe em branco para apagar.'),
-      ],
+  Widget build(BuildContext context) => AppAlert(
+    title: 'Salário líquido mensal',
+    message: 'Vale para todos os meses até você mudar. Deixe em branco para apagar.',
+    content: TextField(
+      key: const Key('salaryField'),
+      controller: _ctrl,
+      autofocus: true,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      style: const TextStyle(fontFeatures: tabular),
+      decoration: InputDecoration(prefixText: 'R\$ ', hintText: '5.000,00', errorText: _error),
+      onSubmitted: (_) => _save(),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancelar')),
+      TextButton(
+        style: grayButton(context),
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
       FilledButton(onPressed: _save, child: const Text('Salvar')),
     ],
   );

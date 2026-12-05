@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers.dart';
 import 'ui/config_page.dart';
+import 'ui/design.dart';
 import 'ui/home_page.dart';
 import 'ui/lock_gate.dart';
 
@@ -19,7 +20,8 @@ class ControleFinanceiroApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Controle Financeiro',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
       home: const _Root(),
     );
@@ -34,7 +36,7 @@ class _Root extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final creds = ref.watch(credentialsProvider);
     return creds.when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(body: Center(child: Spinner())),
       error: (e, _) => const ConfigPage(),
       data: (c) => c == null ? const ConfigPage() : const HomePage(),
     );
