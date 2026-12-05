@@ -39,6 +39,11 @@ String itemKey(Tx t) {
   return k.isNotEmpty ? k : 'id:${t.id}';
 }
 
+/// Crédito no cartão que é o pagamento da fatura, não um estorno. Alguns bancos mandam
+/// "PAGAMENTO ON LINE" com uma categoria qualquer (ex.: "Shopping"); contá-lo como
+/// estorno abateria a fatura seguinte inteira.
+bool isCardBillPayment(String desc) => desc.trimLeft().toLowerCase().startsWith('pagamento');
+
 class ClassifiedTx {
   ClassifiedTx(
     this.tx, {
@@ -90,7 +95,10 @@ String categoryPtOf(String? category) => categoryPt(category);
 ClassifiedTx classifyTx(Tx r, {Set<String> ignoredKeys = const {}}) {
   final desc = r.description;
   final category = r.pluggyCategory;
-  final internal = internalCategories.contains(category) || internalPrefixes.any(desc.startsWith);
+  final internal =
+      internalCategories.contains(category) ||
+      internalPrefixes.any(desc.startsWith) ||
+      (r.isCard && r.amount < 0 && isCardBillPayment(desc));
   var kind = TxKind.income;
   var spend = 0.0;
   if (r.isCard) {

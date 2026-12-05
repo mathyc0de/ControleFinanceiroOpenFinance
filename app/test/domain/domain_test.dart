@@ -22,6 +22,26 @@ void main() {
     expect(t['d1']!.categoryPt, 'Supermercado');
   });
 
+  test('pagamento da fatura no cartão com categoria errada não vira estorno', () {
+    ClassifiedTx card(double amount, String desc) => classifyTx(
+      tx('x', 'CREDIT', '2026-11-09T12:00:00Z', amount, desc: desc, category: 'Shopping', billMonth: '2026-12'),
+    );
+    for (final desc in ['PAGAMENTO ON LINE', 'pagamento on line', 'Pagamento recebido']) {
+      expect(card(-300, desc).kind, TxKind.internal, reason: desc);
+      expect(card(-300, desc).spend, 0);
+    }
+    expect(card(-80, 'Loja Exemplo').spend, -80); // estorno de verdade continua
+    expect(card(120, 'Pagamento Loja').kind, TxKind.expense); // compra, não crédito
+    // na conta corrente, "Pagamento de boleto" continua sendo gasto
+    final boleto = classifyTx(
+      tx('b', 'BANK', '2026-11-09T12:00:00Z', -90, desc: 'Pagamento de boleto', category: 'Services'),
+    );
+    expect(boleto.kind, TxKind.expense);
+    // a fatura: só a compra conta
+    final txs = [card(500, 'Loja Parcelada'), card(-300, 'PAGAMENTO ON LINE')];
+    expect(billView(txs, const [], '2026-12', '2026-12-05').launched, 500);
+  });
+
   test('mês local usa o fuso de Brasília', () {
     final t = classifyTx(tx('x', 'BANK', '2026-12-01T02:00:00Z', -10));
     expect(t.month, '2026-11'); // 23h do dia 30/11 em Brasília
