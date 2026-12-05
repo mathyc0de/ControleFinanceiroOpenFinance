@@ -78,6 +78,23 @@ test('mês local usa o fuso de Brasília', () => {
   assert.equal(A.todayLocal(new Date('2026-12-01T02:00:00Z')), '2026-11-30');
 });
 
+test('pagamento da fatura no cartão com categoria errada não vira estorno', () => {
+  const card = (amount, desc, o = {}) => A.classifyAll([
+    tx('x', 'CREDIT', '2026-11-09T12:00:00Z', amount, { desc, category: 'Shopping', billMonth: '2026-12', ...o }),
+  ])[0];
+  for (const desc of ['PAGAMENTO ON LINE', 'pagamento on line', 'Pagamento PIX', 'PAGAMENTO COM SALDO']) {
+    assert.equal(card(-300, desc).kind, 'internal', desc);
+    assert.equal(card(-300, desc).spend, 0);
+  }
+  assert.equal(card(-80, 'Loja Exemplo').spend, -80); // estorno de verdade continua
+  assert.equal(card(120, 'Pagamento Loja').kind, 'expense'); // compra, não crédito
+  assert.equal(card(-300, 'PAGAMENTO ON LINE', { userCategory: 'Lazer' }).kind, 'expense'); // usuário vence
+  const [boleto] = A.classifyAll([
+    tx('b', 'BANK', '2026-11-09T12:00:00Z', -90, { desc: 'Pagamento de boleto', category: 'Services' }),
+  ]);
+  assert.equal(boleto.kind, 'expense'); // na conta corrente continua sendo gasto
+});
+
 test('"Minha categoria" vence a classificação automática', () => {
   const [a, b, c] = A.classifyAll([
     tx('a', 'BANK', '2026-11-05T12:00:00Z', -300, { category: 'Transfers',
