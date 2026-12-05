@@ -17,6 +17,7 @@ class ControleFinanceiroApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Controle Financeiro',
       theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal)),
       builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
