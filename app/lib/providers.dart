@@ -75,6 +75,10 @@ class LocalData {
   /// Com o tipo da conta (cartão ou conta corrente) vindo da tabela de contas.
   final List<Recurring> recurrings;
 
+  /// As transações mais as parcelas futuras que o banco ainda não mandou (para as
+  /// faturas e o mês; o resumo e as médias usam só as reais).
+  List<ClassifiedTx> withProjected(String today) => [...txs, ...projectedInstallments(txs, bills, today)];
+
   /// A recorrente que esta transação cumpre (null: nenhuma).
   Recurring? recurringOf(ClassifiedTx t) {
     for (final r in recurrings) {
@@ -126,7 +130,7 @@ final currentMonthProvider = FutureProvider<MonthForecast?>((ref) async {
   if (data.txs.isEmpty) return null;
   final today = todayLocal(ref.read(clockProvider)());
   return forecastMonth(
-    data.txs,
+    data.withProjected(today),
     data.bills,
     monthOf(today),
     today,
@@ -177,19 +181,13 @@ final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
   if (data.txs.isEmpty) return null;
   final today = todayLocal(ref.read(clockProvider)());
   final cur = monthOf(today);
+  final txs = data.withProjected(today);
   return [
     for (final (title, month) in [('Fatura atual', cur), ('Próxima fatura', monthAdd(cur, 1))])
       BillScreen(
         title: title,
-        all: billView(data.txs, data.bills, month, today, includeCardEstimate: false, recurrings: data.recurrings),
-        byCard: billViewsByCard(
-          data.txs,
-          data.bills,
-          month,
-          today,
-          includeCardEstimate: false,
-          recurrings: data.recurrings,
-        ),
+        all: billView(txs, data.bills, month, today, includeCardEstimate: false, recurrings: data.recurrings),
+        byCard: billViewsByCard(txs, data.bills, month, today, includeCardEstimate: false, recurrings: data.recurrings),
       ),
   ];
 });

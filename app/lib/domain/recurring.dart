@@ -59,7 +59,7 @@ String defaultMatchText(ClassifiedTx t) => baseDescription(t.counterparty);
 
 /// A transação é a cobrança real desta recorrente (sem olhar o ciclo)?
 bool matchesRecurring(ClassifiedTx t, Recurring r) {
-  if (t.accountId != r.accountId || !t.isListed) return false;
+  if (t.accountId != r.accountId || !t.isListed || t.tx.isProjected) return false;
   final key = foldText(r.matchText);
   if (key.isEmpty) return false;
   return foldText(t.description).contains(key) || foldText(t.counterparty).contains(key);

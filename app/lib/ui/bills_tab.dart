@@ -61,7 +61,15 @@ class _BillsTabState extends ConsumerState<BillsTab> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
             children: [
-              AmountRow(label: 'Parcelas', value: brl(b.installmentsTotal), note: '${b.installmentsCount} parcelas'),
+              AmountRow(
+                label: 'Parcelas',
+                value: brl(b.installmentsTotal),
+                note: [
+                  '${b.installmentsCount} ${b.installmentsCount == 1 ? 'parcela' : 'parcelas'}',
+                  if (b.items.where((t) => t.tx.isProjected).length case final n when n > 0)
+                    '$n ${n == 1 ? 'prevista' : 'previstas'} (o banco ainda não mandou)',
+                ].join('; '),
+              ),
               AmountRow(
                 label: 'Outras compras já lançadas',
                 value: brl(b.othersTotal),

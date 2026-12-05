@@ -109,6 +109,11 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
 - Depois da próxima, só o que é certo ou quase: parcelas já conhecidas + recorrentes do cartão. **Sem**
   estimativa de compras à vista.
 - Horizonte: até o mês da última parcela conhecida, no máximo 12 meses à frente.
+- **Parcelas que o banco ainda não mandou:** há banco que só envia cada parcela quando ela entra na fatura
+  (a "1/10" sozinha). O app prevê as que faltam com o valor da última conhecida, uma por fatura, só nas
+  faturas abertas, marcadas "prevista"; a real substitui a prevista quando chega. A parcela é reconhecida
+  por cartão + descrição + total + número + valor (±R$ 1), sem a data da compra (há banco que a muda
+  entre parcelas). Ficam fora do resumo e das recorrentes; "Não contar" na compra vale para elas.
 
 **Orçamento.**
 - Um limite por **categoria da Pluggy** (traduzida por `categoryPt`); sem categoria → "Outros".

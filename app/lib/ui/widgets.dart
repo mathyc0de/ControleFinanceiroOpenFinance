@@ -222,12 +222,16 @@ class ItemTile extends StatelessWidget {
       ?installmentLabel(t),
       t.categoryPt,
       if (t.status == 'PENDING') 'pendente',
+      if (t.tx.isProjected) 'prevista: o banco ainda não mandou',
       if (t.isIgnored) 'não conta',
     ];
     return ListTile(
       key: Key('item-${t.id}'),
       dense: true,
-      title: Text(t.description, style: strike),
+      title: Text(
+        t.description,
+        style: t.tx.isProjected ? (strike ?? const TextStyle()).copyWith(fontStyle: FontStyle.italic) : strike,
+      ),
       subtitle: Text(parts.join(' · ')),
       trailing: Text(brl(t.value), style: strike),
       onTap: () => showModalBottomSheet<void>(context: context, builder: (_) => IgnoreSheet(t)),

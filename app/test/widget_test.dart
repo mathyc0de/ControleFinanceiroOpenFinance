@@ -41,7 +41,7 @@ final fakeHttp = MockClient((req) async {
   return json({'message': 'not found'}, 404);
 });
 
-Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total}) => {
+Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total, String? pd}) => {
   'id': id,
   'date': '${date}T15:00:00.000Z',
   'description': inst == null ? 'Compra $id' : 'Notebook $inst/$total',
@@ -51,6 +51,7 @@ Map<String, Object?> cardTx(String id, String date, num amount, String bill, {in
     'billForecastDate': bill,
     'installmentNumber': ?inst,
     'totalInstallments': ?total,
+    'purchaseDate': ?pd,
   },
 };
 
@@ -93,6 +94,32 @@ final cardsHttp = MockClient((req) async {
         'results': account == 'c1'
             ? [bill('f1', '2026-11-08', '2026-11-01', 300), bill('f2', '2026-12-08', '2026-12-01', 300)]
             : [bill('g1', '2026-12-05', '2026-11-28', 80)],
+      });
+  }
+  return json({'message': 'not found'}, 404);
+});
+
+/// Um cartão de banco que só manda cada parcela quando ela entra na fatura: a 1/10 de
+/// uma compra na fatura de dez (fechada em 04/12); as outras ainda não vieram.
+final onlyCurrentParcelHttp = MockClient((req) async {
+  switch (req.url.path) {
+    case '/auth':
+      return json({'apiKey': 'k'});
+    case '/items/$itemA':
+      return json({'id': itemA, 'status': 'UPDATED', 'lastUpdatedAt': '2026-12-04T10:00:00.000Z'});
+    case '/accounts':
+      return json({
+        'results': [
+          {'id': 'c1', 'name': 'Cartão Exemplo', 'type': 'CREDIT'},
+        ],
+      });
+    case '/v2/transactions':
+      return json({
+        'results': [cardTx('n1', '2026-11-18', 100, '2026-12', inst: 1, total: 10, pd: '2026-11-18T15:00:00.000Z')],
+      });
+    case '/bills':
+      return json({
+        'results': [bill('f1', '2026-11-08', '2026-11-01', 0), bill('f2', '2026-12-08', '2026-12-01', 100)],
       });
   }
   return json({'message': 'not found'}, 404);
@@ -651,5 +678,35 @@ void main() {
     expect(find.textContaining('não tem biometria nem PIN'), findsOneWidget);
     expect(await db.lockEnabled(), isFalse);
     expect(auth.calls, 0);
+  });
+
+  testWidgets('parcelas que o banco ainda não mandou entram previstas na próxima fatura', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, httpClient: onlyCurrentParcelHttp));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.credit_card));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 100,00'); // dez: a real
+    expect(find.textContaining('prevista'), findsNothing);
+
+    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 100,00');
+    expect(find.text('Notebook 2/10'), findsOneWidget);
+    expect(find.textContaining('prevista: o banco ainda não mandou'), findsOneWidget);
+    expect(find.text('1 parcela; 1 prevista (o banco ainda não mandou)'), findsOneWidget);
+
+    // "Não contar" na prevista vale para a compra inteira
+    await tester.tap(find.text('Notebook 2/10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ignoreSwitch')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 0,00');
+    await tester.tap(find.text('Atual · dez/2026'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 0,00');
   });
 }

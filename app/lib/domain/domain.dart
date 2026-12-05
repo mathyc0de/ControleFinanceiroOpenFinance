@@ -7,6 +7,7 @@ export 'config.dart';
 export 'cycles.dart';
 export 'dates.dart';
 export 'forecast.dart';
+export 'installments.dart';
 export 'merge.dart';
 export 'models.dart';
 export 'money.dart';
