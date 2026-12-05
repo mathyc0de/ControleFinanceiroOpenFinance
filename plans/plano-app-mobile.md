@@ -93,7 +93,7 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
 - **Não chegou:** quando a fatura fecha (cartão) ou o mês acaba (conta) sem a real, a prevista some daquele
   ciclo e continua prevista no seguinte.
 - **Sem dupla contagem nas estimativas:** transações que casam com uma recorrente ficam fora das médias
-  ("compras à vista que ainda vão entrar" no cartão e "gastos na conta — estimativa").
+  (a de "gastos na conta — estimativa"; a de compras à vista no cartão saiu do app em 05/12/2026).
 
 **Assinaturas automáticas.**
 - O app **sugere**; a pessoa confirma ou dispensa. Ao confirmar, vira recorrente com o valor da última
@@ -103,9 +103,9 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
   internas e "Não contar" ficam de fora.
 
 **Faturas dos próximos meses.**
-- Atual: como na planilha (`billView`), mais as recorrentes previstas.
-- Próxima: parcelas e compras já lançadas + recorrentes previstas, **sem** estimativa de compras à vista
-  (decisão de 05/12/2026: a estimativa tão à frente não é confiável; difere da planilha).
+- Atual e próxima: parcelas e compras já lançadas + recorrentes previstas, **sem** a estimativa de compras
+  à vista da planilha (decisão de 05/12/2026: não é confiável; vale também para a fatura do cartão no
+  "Mês atual"). A estimativa de gastos na conta continua.
 - Depois da próxima, só o que é certo ou quase: parcelas já conhecidas + recorrentes do cartão. **Sem**
   estimativa de compras à vista.
 - Horizonte: até o mês da última parcela conhecida, no máximo 12 meses à frente.

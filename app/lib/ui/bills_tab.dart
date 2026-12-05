@@ -43,7 +43,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
     final status = billStatus(b);
     final cards = [
       for (final e in screen.byCard.entries)
-        if (e.value.launched != 0 || e.value.estimate != 0 || e.value.officialTotal != null) e,
+        if (e.value.launched != 0 || e.value.predictedTotal != 0 || e.value.officialTotal != null) e,
     ];
     return [
       SegmentedButton<int>(
@@ -67,12 +67,6 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                 value: brl(b.othersTotal),
                 note: 'compras à vista, estornos e encargos',
               ),
-              if (b.estimateDetail.isNotEmpty)
-                AmountRow(
-                  label: 'Compras que ainda vão entrar (estimativa)',
-                  value: brl(b.estimate),
-                  note: b.estimateDetail,
-                ),
               if (b.predicted.isNotEmpty)
                 AmountRow(
                   label: 'Recorrentes previstas',
@@ -85,9 +79,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                 value: brl(b.total),
                 valueKey: const Key('billTotal'),
                 bold: true,
-                note: !b.closed && b.estimateDetail.isEmpty
-                    ? 'lançadas + recorrentes previstas; outras compras ainda podem entrar'
-                    : null,
+                note: !b.closed ? 'lançadas + recorrentes previstas; outras compras ainda podem entrar' : null,
               ),
               if (b.officialTotal != null)
                 AmountRow(
