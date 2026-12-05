@@ -103,7 +103,9 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
   internas e "Não contar" ficam de fora.
 
 **Faturas dos próximos meses.**
-- Atual e próxima: como na planilha (`billView`), mais as recorrentes previstas.
+- Atual: como na planilha (`billView`), mais as recorrentes previstas.
+- Próxima: parcelas e compras já lançadas + recorrentes previstas, **sem** estimativa de compras à vista
+  (decisão de 05/12/2026: a estimativa tão à frente não é confiável; difere da planilha).
 - Depois da próxima, só o que é certo ou quase: parcelas já conhecidas + recorrentes do cartão. **Sem**
   estimativa de compras à vista.
 - Horizonte: até o mês da última parcela conhecida, no máximo 12 meses à frente.

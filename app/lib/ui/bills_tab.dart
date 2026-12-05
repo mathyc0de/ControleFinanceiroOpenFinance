@@ -67,7 +67,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                 value: brl(b.othersTotal),
                 note: 'compras à vista, estornos e encargos',
               ),
-              if (!b.closed)
+              if (b.estimateDetail.isNotEmpty)
                 AmountRow(
                   label: 'Compras que ainda vão entrar (estimativa)',
                   value: brl(b.estimate),
@@ -85,6 +85,9 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                 value: brl(b.total),
                 valueKey: const Key('billTotal'),
                 bold: true,
+                note: !b.closed && b.estimateDetail.isEmpty
+                    ? 'lançadas + recorrentes previstas; outras compras ainda podem entrar'
+                    : null,
               ),
               if (b.officialTotal != null)
                 AmountRow(

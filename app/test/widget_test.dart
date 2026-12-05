@@ -280,7 +280,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Próxima fatura — vence em jan/2027 (aberta, fecha em 01/01)'), findsOneWidget);
     expect(find.text('Total previsto'), findsOneWidget);
-    expect(find.text('Compras que ainda vão entrar (estimativa)'), findsOneWidget);
+    // na próxima, só o lançado + recorrentes: sem estimativa de compras à vista
+    expect(find.text('Compras que ainda vão entrar (estimativa)'), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 150,00');
+    expect(find.textContaining('outras compras ainda podem entrar'), findsOneWidget);
     expect(find.byKey(const Key('billOfficial')), findsNothing);
     expect(find.text('Itens: R\$ 150,00 (2 itens)'), findsOneWidget);
     expect(find.textContaining('pendente'), findsNothing);

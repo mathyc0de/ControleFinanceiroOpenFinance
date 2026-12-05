@@ -45,7 +45,8 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final syncServiceProvider = Provider<SyncService>(
-  (ref) => SyncService(ref.watch(databaseProvider), ref.watch(pluggyClientFactoryProvider)),
+  (ref) =>
+      SyncService(ref.watch(databaseProvider), ref.watch(pluggyClientFactoryProvider), now: ref.watch(clockProvider)),
 );
 
 /// Última execução do log de sync (null: nunca sincronizou).
@@ -160,19 +161,27 @@ class BillScreen {
   final Map<String, BillView> byCard;
 }
 
-/// Fatura atual (vence no mês corrente) e a próxima, como na aba Faturas da planilha
-/// (null: sem transações).
+/// Fatura atual (vence no mês corrente) e a próxima (null: sem transações). A próxima
+/// não tem a estimativa de compras à vista (pouco confiável tão longe): só o que já foi
+/// lançado e as recorrentes cadastradas.
 final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
   final data = await ref.watch(localDataProvider.future);
   if (data.txs.isEmpty) return null;
   final today = todayLocal(ref.read(clockProvider)());
   final cur = monthOf(today);
   return [
-    for (final (title, month) in [('Fatura atual', cur), ('Próxima fatura', monthAdd(cur, 1))])
+    for (final (title, month, estimate) in [('Fatura atual', cur, true), ('Próxima fatura', monthAdd(cur, 1), false)])
       BillScreen(
         title: title,
-        all: billView(data.txs, data.bills, month, today, recurrings: data.recurrings),
-        byCard: billViewsByCard(data.txs, data.bills, month, today, recurrings: data.recurrings),
+        all: billView(data.txs, data.bills, month, today, includeCardEstimate: estimate, recurrings: data.recurrings),
+        byCard: billViewsByCard(
+          data.txs,
+          data.bills,
+          month,
+          today,
+          includeCardEstimate: estimate,
+          recurrings: data.recurrings,
+        ),
       ),
   ];
 });
