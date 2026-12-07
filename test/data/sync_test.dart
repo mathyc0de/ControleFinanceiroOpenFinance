@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
+import 'package:controle_financeiro/data/pluggy_json.dart';
 import 'package:controle_financeiro/data/sync.dart';
 import 'package:controle_financeiro/domain/domain.dart';
 import 'package:drift/native.dart';

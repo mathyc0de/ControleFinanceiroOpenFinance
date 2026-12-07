@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 import '../domain/domain.dart';
+import 'pluggy_json.dart';
 
 const String pluggyBaseUrl = 'https://api.pluggy.ai';
 

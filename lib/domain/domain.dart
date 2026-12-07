@@ -13,7 +13,6 @@ export 'ledger.dart';
 export 'merge.dart';
 export 'models.dart';
 export 'money.dart';
-export 'normalize.dart';
 export 'recurring.dart';
 export 'summary.dart';
 export 'sync_result.dart';

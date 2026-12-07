@@ -1,8 +1,8 @@
-/// JSON da API da Pluggy -> modelos do domínio.
+/// JSON da API da Pluggy -> modelos do domínio. O formato da API é detalhe da fonte de
+/// dados: fica aqui, e o domínio só conhece os modelos.
 library;
 
-import 'dates.dart';
-import 'models.dart';
+import '../domain/domain.dart';
 
 typedef Json = Map<String, Object?>;
 
