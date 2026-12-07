@@ -1,0 +1,5 @@
+tags:
+  # Gera os PNGs de docs/screenshots/; fica fora do `flutter test` padrão.
+  # Para regerar: flutter test --tags screenshots --run-skipped
+  screenshots:
+    skip: 'prints do README: flutter test --tags screenshots --run-skipped'
