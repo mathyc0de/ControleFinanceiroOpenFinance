@@ -16,4 +16,5 @@ export 'money.dart';
 export 'normalize.dart';
 export 'recurring.dart';
 export 'summary.dart';
+export 'sync_result.dart';
 export 'warnings.dart';

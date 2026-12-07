@@ -6,7 +6,6 @@ import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/data/sync.dart';
 import 'package:controle_financeiro/domain/domain.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -239,7 +238,7 @@ void main() {
       startsWith('Banco A, Cartão · Cartão A: o banco informa'),
       'Banco B: a última atualização no Meu Pluggy falhou; os dados podem estar desatualizados.',
     ]);
-    final log = SyncResult.fromLog((await db.lastSyncLog())!);
+    final log = (await db.lastSync())!;
     expect(log.errors, hasLength(2));
     expect(log.status, SyncStatus.partial);
   });
@@ -253,7 +252,7 @@ void main() {
     expect(r.status, SyncStatus.error);
     expect(r.errors.single, contains('Confira as credenciais'));
     expect((await statusById()).keys, ['a1']);
-    expect((await db.syncLogs()).map((l) => l.status), ['error', 'ok']);
+    expect((await db.syncHistory()).map((l) => l.status), [SyncStatus.error, SyncStatus.ok]);
   });
 
   test('todos os bancos falhando: erro, e nada é apagado', () async {
@@ -336,15 +335,10 @@ void main() {
   test('o log guarda só as $syncLogKeep últimas execuções', () async {
     for (var i = 0; i < syncLogKeep + 5; i++) {
       await db.addSyncLog(
-        SyncLogCompanion.insert(
-          startedAt: DateTime(2026),
-          finishedAt: DateTime(2026),
-          status: 'ok',
-          transactions: Value(i),
-        ),
+        SyncResult(status: SyncStatus.ok, startedAt: DateTime(2026), finishedAt: DateTime(2026), transactions: i),
       );
     }
-    final logs = await db.syncLogs();
+    final logs = await db.syncHistory();
     expect(logs, hasLength(syncLogKeep));
     expect([logs.first.transactions, logs.last.transactions], [syncLogKeep + 4, 5]);
   });

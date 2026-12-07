@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/connection_check.dart';
 import '../data/credentials.dart';
 import '../data/pluggy_client.dart';
+import '../features/settings/config_controller.dart';
 import '../providers.dart';
 import 'design.dart';
 import 'guide.dart';
@@ -59,25 +60,12 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
   }
 
   Future<void> _test() => _run(() async {
-    final creds = _form();
-    final client = ref.read(pluggyClientFactoryProvider)(creds);
-    try {
-      final checks = await checkConnection(client, creds.itemIds);
-      if (mounted) setState(() => _checks = checks);
-    } finally {
-      client.close();
-    }
+    final checks = await ref.read(configControllerProvider).testConnection(_form());
+    if (mounted) setState(() => _checks = checks);
   });
 
   Future<void> _save() => _run(() async {
-    final creds = _form();
-    final client = ref.read(pluggyClientFactoryProvider)(creds);
-    try {
-      await client.authenticate(); // valida antes de salvar
-    } finally {
-      client.close();
-    }
-    await ref.read(credentialsProvider.notifier).save(creds);
+    await ref.read(configControllerProvider).saveValidated(_form());
     _secret.clear();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Credenciais salvas neste aparelho.')));

@@ -52,16 +52,10 @@ final syncServiceProvider = Provider<SyncService>(
 );
 
 /// Última execução do log de sync (null: nunca sincronizou).
-final lastSyncProvider = FutureProvider<SyncResult?>((ref) async {
-  final row = await ref.watch(databaseProvider).lastSyncLog();
-  return row == null ? null : SyncResult.fromLog(row);
-});
+final lastSyncProvider = FutureProvider<SyncResult?>((ref) => ref.watch(databaseProvider).lastSync());
 
 /// As últimas execuções do sync, da mais recente para a mais antiga.
-final syncLogsProvider = FutureProvider<List<SyncResult>>((ref) async {
-  final rows = await ref.watch(databaseProvider).syncLogs();
-  return [for (final r in rows) SyncResult.fromLog(r)];
-});
+final syncLogsProvider = FutureProvider<List<SyncResult>>((ref) => ref.watch(databaseProvider).syncHistory());
 
 /// Relógio do app (os testes fixam a data).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

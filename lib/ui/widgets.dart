@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/sync.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';

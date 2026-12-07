@@ -6,6 +6,8 @@
 /// transações e nunca encosta nelas.
 library;
 
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../domain/domain.dart';
@@ -225,8 +227,20 @@ class AppDatabase extends _$AppDatabase {
     });
   });
 
-  Future<void> addSyncLog(SyncLogCompanion entry) => transaction(() async {
-    await into(syncLog).insert(entry);
+  /// Grava uma execução no log (`items`: o estado de cada banco, por itemId, para
+  /// diagnóstico) e mantém só as [syncLogKeep] mais recentes.
+  Future<void> addSyncLog(SyncResult result, {Map<String, Object?> items = const {}}) => transaction(() async {
+    await into(syncLog).insert(
+      SyncLogCompanion.insert(
+        startedAt: result.startedAt,
+        finishedAt: result.finishedAt,
+        status: result.status.name,
+        transactions: Value(result.transactions),
+        accounts: Value(result.accounts),
+        errors: Value(result.errors.map((e) => e.replaceAll('\n', ' ')).join('\n')),
+        items: Value(jsonEncode(items)),
+      ),
+    );
     final keep =
         await (select(syncLog)
               ..orderBy([(l) => OrderingTerm.desc(l.id)])
@@ -237,13 +251,23 @@ class AppDatabase extends _$AppDatabase {
     }
   });
 
+  /// A última execução, como está gravada (com o JSON dos bancos).
   Future<SyncLogRow?> lastSyncLog() =>
       (select(syncLog)
             ..orderBy([(l) => OrderingTerm.desc(l.id)])
             ..limit(1))
           .getSingleOrNull();
 
-  Future<List<SyncLogRow>> syncLogs() => (select(syncLog)..orderBy([(l) => OrderingTerm.desc(l.id)])).get();
+  /// A última execução do sync (null: nunca sincronizou).
+  Future<SyncResult?> lastSync() async {
+    final row = await lastSyncLog();
+    return row == null ? null : _syncResultOf(row);
+  }
+
+  /// As execuções guardadas, da mais recente para a mais antiga.
+  Future<List<SyncResult>> syncHistory() async => [
+    for (final r in await (select(syncLog)..orderBy([(l) => OrderingTerm.desc(l.id)])).get()) _syncResultOf(r),
+  ];
 
   // ------------------------------------------------------------ marcações
 
@@ -382,6 +406,15 @@ class AppDatabase extends _$AppDatabase {
     creditLimit: Value(a.creditLimit),
     availableCredit: Value(a.availableCredit),
     balanceDueDate: Value(a.balanceDueDate),
+  );
+
+  static SyncResult _syncResultOf(SyncLogRow r) => SyncResult(
+    status: SyncStatus.parse(r.status),
+    startedAt: r.startedAt,
+    finishedAt: r.finishedAt,
+    errors: r.errors.isEmpty ? const [] : r.errors.split('\n'),
+    transactions: r.transactions,
+    accounts: r.accounts,
   );
 
   static Recurring _recurringOf(RecurringRow r, String accountType) => Recurring(

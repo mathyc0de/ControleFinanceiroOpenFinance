@@ -8,63 +8,10 @@
 /// - Toda execução vai para o log de sync, inclusive as que falham.
 library;
 
-import 'dart:convert';
-
-import 'package:drift/drift.dart' show Value;
-
 import '../domain/domain.dart';
 import 'credentials.dart';
 import 'db.dart';
 import 'pluggy_client.dart';
-
-enum SyncStatus {
-  ok,
-  partial,
-  error;
-
-  static SyncStatus parse(String s) => values.firstWhere((v) => v.name == s, orElse: () => error);
-}
-
-class SyncResult {
-  const SyncResult({
-    required this.status,
-    required this.startedAt,
-    required this.finishedAt,
-    this.errors = const [],
-    this.transactions = 0,
-    this.accounts = 0,
-  });
-
-  final SyncStatus status;
-  final DateTime startedAt;
-  final DateTime finishedAt;
-
-  /// Avisos e erros, um por linha, já com o nome do banco/conta.
-  final List<String> errors;
-
-  /// Transações e contas lidas da Pluggy nesta execução.
-  final int transactions;
-  final int accounts;
-
-  /// "Sincronizado: 120 transações de 3 contas."
-  String get summary {
-    final s = switch (status) {
-      SyncStatus.ok => 'Sincronizado',
-      SyncStatus.partial => 'Sincronizado com avisos',
-      SyncStatus.error => 'Falhou',
-    };
-    return '$s: $transactions transações de $accounts contas.';
-  }
-
-  static SyncResult fromLog(SyncLogRow r) => SyncResult(
-    status: SyncStatus.parse(r.status),
-    startedAt: r.startedAt,
-    finishedAt: r.finishedAt,
-    errors: r.errors.isEmpty ? const [] : r.errors.split('\n'),
-    transactions: r.transactions,
-    accounts: r.accounts,
-  );
-}
 
 /// Erro de um banco/conta para o log: a mensagem da Pluggy ou, num dado inesperado,
 /// a descrição do erro.
@@ -213,17 +160,7 @@ class SyncService {
       transactions: transactions,
       accounts: accounts,
     );
-    await db.addSyncLog(
-      SyncLogCompanion.insert(
-        startedAt: result.startedAt,
-        finishedAt: result.finishedAt,
-        status: status.name,
-        transactions: Value(transactions),
-        accounts: Value(accounts),
-        errors: Value(errors.map((e) => e.replaceAll('\n', ' ')).join('\n')),
-        items: Value(jsonEncode(items)),
-      ),
-    );
+    await db.addSyncLog(result, items: items);
     return result;
   }
 }
