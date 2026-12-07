@@ -23,7 +23,7 @@ String shortDateTime(DateTime d) {
 }
 
 /// "1.234,56": o valor em reais sem o "R$ ", para um campo com o prefixo fixo.
-String plainAmount(double v) => brl(v).replaceFirst(r'R$ ', '');
+String plainAmount(double v) => brl(v).replaceFirst('R\$\u00a0', '');
 
 /// "1,2 mil", "15 mil", "800" (eixo do gráfico, em reais).
 String compactBrl(double v) {

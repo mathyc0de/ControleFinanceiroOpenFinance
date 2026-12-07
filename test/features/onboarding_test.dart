@@ -38,7 +38,7 @@ void main() {
     expect(find.textContaining('Atualizado em 04/12/2026'), findsOneWidget);
     expect(find.textContaining('· 1 aviso'), findsOneWidget);
     expect(find.text('Informe o salário'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('total'))).data, r'R$ 30,00');
+    expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'R\$\u00a030,00');
   });
 
   testWidgets('secret errado não é salvo', (tester) async {

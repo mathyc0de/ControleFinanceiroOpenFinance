@@ -130,7 +130,7 @@ void main() {
     final d2 = fc.cardItems.list.firstWhere((i) => i.id == 'd2'); // continua listada (para poder desmarcar)
     expect(d2.isIgnored, isTrue);
     expect(fc.cardItems.total, 250);
-    expect(fc.lines[0].detail, contains('"Não contar" (R\$ 100,00)'));
+    expect(fc.lines[0].detail, contains('"Não contar" (R\$\u00a0100,00)'));
     expect(billView(txs, bills, '2027-01', today).installmentsTotal, 0); // vale p/ todas
     final dec = billCheck(txs, [
       ...bills,
@@ -147,7 +147,7 @@ void main() {
     expect(linesOf(fc)['Gastos na conta já feitos'], 0);
     expect(fc.bankItems.ignoredTotal, 1500);
     expect(fc.bankItems.list.firstWhere((i) => i.id == 'r3').isIgnored, isTrue);
-    expect(fc.lines[0].detail, contains('"Não contar" (R\$ 1.500,00)'));
+    expect(fc.lines[0].detail, contains('"Não contar" (R\$\u00a01.500,00)'));
     expect(byId(txs)['r2']!.kind, TxKind.expense); // os outros meses do mesmo favorecido seguem contando
   });
 }

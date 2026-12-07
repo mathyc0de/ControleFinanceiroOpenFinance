@@ -32,8 +32,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('salaryField')), '5.000,00');
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('remaining'))).data, r'R$ 4.970,00');
-    expect(find.text(r'R$ 5.000,00'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('remaining'))).data, 'R\$\u00a04.970,00');
+    expect(find.text('R\$\u00a05.000,00'), findsOneWidget);
 
     // gasto maior que o salário fica negativo
     await tester.tap(find.byKey(const Key('editSalary')));
@@ -43,6 +43,6 @@ void main() {
     await tester.enterText(find.byKey(const Key('salaryField')), '20');
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('remaining'))).data, r'-R$ 10,00');
+    expect(tester.widget<Text>(find.byKey(const Key('remaining'))).data, '-R\$\u00a010,00');
   });
 }

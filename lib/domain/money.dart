@@ -12,11 +12,11 @@ double sumOf<T>(Iterable<T> list, double Function(T) fn) {
   return s;
 }
 
-/// "R$ 1.234,56"
+/// "R$ 1.234,56", com espaço não separável: o "R$" não fica sozinho no fim da linha.
 String brl(double v) {
   final parts = v.abs().toStringAsFixed(2).split('.');
   final intPart = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
-  return '${v < 0 ? '-R\$ ' : 'R\$ '}$intPart,${parts[1]}';
+  return '${v < 0 ? '-' : ''}R\$\u00a0$intPart,${parts[1]}';
 }
 
 final RegExp _thousandsOnly = RegExp(r'^\d{1,3}(\.\d{3})+$');

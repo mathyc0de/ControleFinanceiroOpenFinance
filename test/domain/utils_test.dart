@@ -20,9 +20,9 @@ void main() {
   });
 
   test('utilitários', () {
-    expect(brl(1234.5), r'R$ 1.234,50');
-    expect(brl(-0.5), r'-R$ 0,50');
-    expect(brl(1234567), r'R$ 1.234.567,00');
+    expect(brl(1234.5), 'R\$\u00a01.234,50');
+    expect(brl(-0.5), '-R\$\u00a00,50');
+    expect(brl(1234567), 'R\$\u00a01.234.567,00');
     expect(parseBrl('5000'), 5000);
     expect(parseBrl('5.000'), 5000);
     expect(parseBrl('1.234.567'), 1234567);
@@ -30,6 +30,7 @@ void main() {
     expect(parseBrl('5000,5'), 5000.5);
     expect(parseBrl('5000.50'), 5000.5);
     expect(parseBrl(r'R$ 5.000,00'), 5000);
+    expect(parseBrl(brl(5000)), 5000); // o espaço não separável do brl()
     expect(parseBrl('1.5'), 1.5);
     for (final bad in ['', 'abc', '-10', '5,000,00', '5.00.0']) {
       expect(parseBrl(bad), isNull, reason: bad);

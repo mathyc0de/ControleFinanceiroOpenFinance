@@ -69,7 +69,7 @@ void main() {
 
     // c2 fecha dia 28: a fatura de jan está aberta e a cobrança ainda não veio
     expect(find.text('Recorrentes previstas'), findsOneWidget);
-    expect(find.text('Recorrentes previstas: R\$ 39,90'), findsOneWidget);
+    expect(find.text('Recorrentes previstas: R\$\u00a039,90'), findsOneWidget);
     expect(find.byKey(const Key('predicted-1')), findsOneWidget);
     expect(money(textOf(tester, 'billTotal')), closeTo(before + 39.9, 0.001));
     // a de dez já fechou: sem prevista
@@ -127,7 +127,7 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
-    expect(textOf(tester, 'total'), r'R$ 30,00');
+    expect(textOf(tester, 'total'), 'R\$\u00a030,00');
 
     await tester.tap(find.byTooltip('Recorrentes'));
     await tester.pumpAndSettle();
@@ -146,8 +146,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Conta — recorrentes previstas (estimativa)'), findsOneWidget);
-    expect(find.text('Aluguel (R\$ 1.200,00); ainda não saíram em dez/2026'), findsOneWidget);
-    expect(textOf(tester, 'total'), r'R$ 1.230,00');
+    expect(find.text('Aluguel (R\$\u00a01.200,00); ainda não saíram em dez/2026'), findsOneWidget);
+    expect(textOf(tester, 'total'), 'R\$\u00a01.230,00');
     expect(find.text('Conta · Banco Exemplo'), findsOneWidget);
     expect(find.text('Prevista'), findsOneWidget); // selo
   });

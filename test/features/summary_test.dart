@@ -19,10 +19,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // dez/2026: x3 (50) + x4 (100, parcela pendente com data de hoje ou antes); nov: 200 + 100 + 80
-    expect(textOf(tester, 'kpiSpent'), r'R$ 150,00');
-    expect(textOf(tester, 'kpiPrevious'), r'R$ 380,00');
-    expect(textOf(tester, 'kpiIncome'), r'R$ 0,00');
-    expect(find.textContaining('mês anterior R\$ 380,00 · -R\$ 230,00'), findsOneWidget);
+    expect(textOf(tester, 'kpiSpent'), 'R\$\u00a0150,00');
+    expect(textOf(tester, 'kpiPrevious'), 'R\$\u00a0380,00');
+    expect(textOf(tester, 'kpiIncome'), 'R\$\u00a00,00');
+    expect(find.textContaining('mês anterior R\$\u00a0380,00 · -R\$\u00a0230,00'), findsOneWidget);
     final top = tester.widgetList<ListTile>(find.ancestor(of: find.text('1'), matching: find.byType(ListTile)));
     expect((top.single.title! as Text).data, 'Notebook 3/5');
     expect(find.text('Gastos × entradas — últimos 12 meses'), findsOneWidget);
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('nov/2026').last);
     await tester.pumpAndSettle();
-    expect(textOf(tester, 'kpiSpent'), r'R$ 380,00');
-    expect(textOf(tester, 'kpiPrevious'), r'R$ 300,00');
+    expect(textOf(tester, 'kpiSpent'), 'R\$\u00a0380,00');
+    expect(textOf(tester, 'kpiPrevious'), 'R\$\u00a0300,00');
   });
 }

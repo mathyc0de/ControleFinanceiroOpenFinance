@@ -57,7 +57,7 @@ void main() {
     final fc = forecastMonth(base, bills, '2026-12', today, 5000, recurrings: [streaming]);
     final line = fc.lines.firstWhere((l) => l.label == 'Fatura do cartão — recorrentes previstas');
     expect([line.amount, line.estimate], [30, true]);
-    expect(line.detail, contains(r'Streaming (R$ 30,00)'));
+    expect(line.detail, contains('Streaming (R\$\u00a030,00)'));
     expect(fc.predicted.single.id, 1);
   });
 
