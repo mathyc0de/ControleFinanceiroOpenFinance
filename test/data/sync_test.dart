@@ -9,13 +9,8 @@ import 'package:controle_financeiro/domain/domain.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
-const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const itemB = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-
-http.Response json(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+import '../helpers/pluggy_fake.dart';
 
 Map<String, Object?> tx(String id, String date, num amount, {String status = 'POSTED', String bill = ''}) => {
   'id': id,
@@ -25,52 +20,6 @@ Map<String, Object?> tx(String id, String date, num amount, {String status = 'PO
   'status': status,
   if (bill.isNotEmpty) 'creditCardMetadata': {'paymentType': 'SINGLE', 'billForecastDate': bill},
 };
-
-/// Pluggy falsa e mutável: cada teste ajusta o que os bancos devolvem.
-class FakePluggy {
-  String secret = 'segredo';
-  final Map<String, String> itemStatus = {itemA: 'UPDATED', itemB: 'UPDATED'};
-  final Map<String, List<Map<String, Object?>>> accounts = {
-    itemA: [
-      {'id': 'contaA', 'name': 'Banco A - IP', 'type': 'BANK'},
-      {'id': 'cartaoA', 'name': 'Cartão A', 'type': 'CREDIT', 'balance': 0},
-    ],
-    itemB: [
-      {'id': 'contaB', 'name': 'Banco B - IP', 'type': 'BANK'},
-    ],
-  };
-  final Map<String, List<Map<String, Object?>>> txs = {'contaA': [], 'cartaoA': [], 'contaB': []};
-  final Map<String, List<Map<String, Object?>>> bills = {'cartaoA': []};
-
-  /// Ids de item ou de conta que respondem com erro 500.
-  final Set<String> failing = {};
-
-  /// Ids de conta que respondem 200 sem a lista `results`.
-  final Set<String> noResults = {};
-  int authCount = 0;
-
-  MockClient get client => MockClient((req) async {
-    final q = req.url.queryParameters;
-    final path = req.url.path;
-    if (path == '/auth') {
-      authCount++;
-      final ok = (jsonDecode(req.body) as Map<String, Object?>)['clientSecret'] == secret;
-      return ok ? json({'apiKey': 'k'}) : json({'message': 'invalid'}, 401);
-    }
-    final target = path.startsWith('/items/') ? path.substring(7) : (q['itemId'] ?? q['accountId'] ?? '');
-    if (failing.contains(target)) return json({'message': 'fora do ar'}, 500);
-    if (noResults.contains(target)) return json({'message': 'ok'});
-    if (path.startsWith('/items/')) {
-      return json({'id': target, 'status': itemStatus[target], 'lastUpdatedAt': '2026-12-03T10:00:00.000Z'});
-    }
-    return switch (path) {
-      '/accounts' => json({'results': accounts[target] ?? []}),
-      '/v2/transactions' => json({'results': txs[target] ?? []}),
-      '/bills' => json({'results': bills[target] ?? []}),
-      _ => json({'message': 'not found'}, 404),
-    };
-  });
-}
 
 void main() {
   late AppDatabase db;

@@ -1,180 +1,19 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/device_auth.dart';
-import 'package:controle_financeiro/data/pluggy_client.dart';
-import 'package:controle_financeiro/main.dart';
 import 'package:controle_financeiro/providers.dart';
 import 'package:controle_financeiro/ui/widgets.dart' show shownValue;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/memory_credentials_store.dart';
-
-const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-
-http.Response json(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);
-
-final fakeHttp = MockClient((req) async {
-  switch (req.url.path) {
-    case '/auth':
-      final ok = (jsonDecode(req.body) as Map<String, Object?>)['clientSecret'] == 'segredo';
-      return ok ? json({'apiKey': 'k'}) : json({'message': 'invalid'}, 401);
-    case '/items/$itemA':
-      return json({'id': itemA, 'status': 'OUTDATED', 'executionStatus': 'ERROR'});
-    case '/accounts':
-      return json({
-        'results': [
-          {'id': 'a1', 'name': 'Banco Exemplo - IP', 'type': 'BANK'},
-        ],
-      });
-    case '/v2/transactions':
-      return json({
-        'results': [
-          {'id': 't1', 'date': '2026-12-01T12:00:00.000Z', 'description': 'Loja Exemplo', 'amount': -10},
-          {'id': 't2', 'date': '2026-12-02T12:00:00.000Z', 'description': 'Mercado Exemplo', 'amount': -20},
-        ],
-      });
-  }
-  return json({'message': 'not found'}, 404);
-});
-
-Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total, String? pd}) => {
-  'id': id,
-  'date': '${date}T15:00:00.000Z',
-  'description': inst == null ? 'Compra $id' : 'Notebook $inst/$total',
-  'amount': amount,
-  'creditCardMetadata': {
-    'paymentType': inst == null ? 'SINGLE' : 'INSTALLMENT',
-    'billForecastDate': bill,
-    'installmentNumber': ?inst,
-    'totalInstallments': ?total,
-    'purchaseDate': ?pd,
-  },
-};
-
-Map<String, Object?> bill(String id, String due, String closing, num total) => {
-  'id': id,
-  'dueDate': '${due}T00:00:00.000Z',
-  'billClosingDate': '${closing}T00:00:00.000Z',
-  'totalAmount': total,
-};
-
-/// Dois cartões: c1 fecha dia 1 e vence dia 8; c2 fecha dia 28 e vence dia 5.
-final cardsHttp = MockClient((req) async {
-  final account = req.url.queryParameters['accountId'];
-  switch (req.url.path) {
-    case '/auth':
-      return json({'apiKey': 'k'});
-    case '/items/$itemA':
-      return json({'id': itemA, 'status': 'UPDATED', 'lastUpdatedAt': '2026-12-04T10:00:00.000Z'});
-    case '/accounts':
-      return json({
-        'results': [
-          {'id': 'c1', 'name': 'Cartão Exemplo', 'type': 'CREDIT'},
-          {'id': 'c2', 'name': 'Cartão Outro', 'type': 'CREDIT'},
-        ],
-      });
-    case '/v2/transactions':
-      return json({
-        'results': account == 'c1'
-            ? [
-                cardTx('y1', '2026-10-15', 300, '2026-11'),
-                cardTx('x1', '2026-11-15', 200, '2026-12'),
-                cardTx('x2', '2026-11-20', 100, '2026-12', inst: 2, total: 5),
-                cardTx('x3', '2026-12-02', 50, '2027-01'),
-                cardTx('x4', '2026-12-02', 100, '2027-01', inst: 3, total: 5),
-              ]
-            : [cardTx('z1', '2026-11-25', 80, '2026-12')],
-      });
-    case '/bills':
-      return json({
-        'results': account == 'c1'
-            ? [bill('f1', '2026-11-08', '2026-11-01', 300), bill('f2', '2026-12-08', '2026-12-01', 300)]
-            : [bill('g1', '2026-12-05', '2026-11-28', 80)],
-      });
-  }
-  return json({'message': 'not found'}, 404);
-});
-
-/// Um cartão de banco que só manda cada parcela quando ela entra na fatura: a 1/10 de
-/// uma compra na fatura de dez (fechada em 04/12); as outras ainda não vieram.
-final onlyCurrentParcelHttp = MockClient((req) async {
-  switch (req.url.path) {
-    case '/auth':
-      return json({'apiKey': 'k'});
-    case '/items/$itemA':
-      return json({'id': itemA, 'status': 'UPDATED', 'lastUpdatedAt': '2026-12-04T10:00:00.000Z'});
-    case '/accounts':
-      return json({
-        'results': [
-          {'id': 'c1', 'name': 'Cartão Exemplo', 'type': 'CREDIT'},
-        ],
-      });
-    case '/v2/transactions':
-      return json({
-        'results': [cardTx('n1', '2026-11-18', 100, '2026-12', inst: 1, total: 10, pd: '2026-11-18T15:00:00.000Z')],
-      });
-    case '/bills':
-      return json({
-        'results': [bill('f1', '2026-11-08', '2026-11-01', 0), bill('f2', '2026-12-08', '2026-12-01', 100)],
-      });
-  }
-  return json({'message': 'not found'}, 404);
-});
-
-/// Biometria/PIN simulados.
-class FakeAuth implements DeviceAuth {
-  bool supported = true;
-  bool result = true;
-  DeviceAuthException? error;
-  int calls = 0;
-
-  @override
-  Future<bool> isSupported() async => supported;
-
-  @override
-  Future<bool> authenticate(String reason) async {
-    calls++;
-    if (error != null) throw error!;
-    return result;
-  }
-}
-
-Widget app(CredentialsStore store, {http.Client? httpClient, AppDatabase? db, DeviceAuth? auth}) => ProviderScope(
-  overrides: [
-    databaseProvider.overrideWith((ref) {
-      final d = db ?? AppDatabase(NativeDatabase.memory());
-      ref.onDispose(d.close);
-      return d;
-    }),
-    deviceAuthProvider.overrideWithValue(auth ?? FakeAuth()),
-    credentialsStoreProvider.overrideWithValue(store),
-    clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 4, 15)),
-    pluggyClientFactoryProvider.overrideWithValue(
-      (c) => PluggyClient(
-        clientId: c.clientId,
-        clientSecret: c.clientSecret,
-        httpClient: httpClient ?? fakeHttp,
-        sleep: (_) async {},
-      ),
-    ),
-  ],
-  child: const ControleFinanceiroApp(),
-);
-
-/// Tela alta, para a lista inteira do mês caber sem rolar.
-void tallScreen(WidgetTester tester) {
-  tester.view.physicalSize = const Size(800, 3000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-}
+import 'helpers/pluggy_fake.dart';
+import 'helpers/pluggy_scenarios.dart';
+import 'helpers/test_app.dart';
 
 class _Source extends Notifier<int> {
   @override
@@ -225,7 +64,7 @@ void main() {
 
   testWidgets('primeira abertura: configura, testa a conexão e salva', (tester) async {
     final store = MemoryCredentialsStore();
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.text('Configurar Pluggy'), findsOneWidget);
 
@@ -257,7 +96,7 @@ void main() {
 
   testWidgets('secret errado não é salvo', (tester) async {
     final store = MemoryCredentialsStore();
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('clientId')), 'id');
     await tester.enterText(find.byKey(const Key('clientSecret')), 'errado');
@@ -270,7 +109,7 @@ void main() {
 
   testWidgets('com credenciais salvas abre a tela inicial; o secret não aparece', (tester) async {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.textContaining('· 1 aviso'), findsOneWidget);
 
@@ -284,7 +123,7 @@ void main() {
   testWidgets('puxar para atualizar sincroniza de novo e o log mostra as execuções', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.text('Conta: Pix e débitos até hoje · 2 · R\$ 30,00'), findsOneWidget);
 
@@ -299,7 +138,7 @@ void main() {
   testWidgets('mês atual: salário, gastos, "Resta no mês", detalhamento e itens', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
 
     expect(find.text('Gastos na conta já feitos'), findsOneWidget);
@@ -336,7 +175,7 @@ void main() {
   testWidgets('faturas: atual fechada e próxima aberta, por cartão, oficial e itens', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
@@ -378,7 +217,7 @@ void main() {
   testWidgets('"Não contar" num Pix: sai dos gastos, fica riscado e sobrevive ao sync', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(textOf(tester, 'total'), r'R$ 30,00');
 
@@ -406,7 +245,7 @@ void main() {
 
   testWidgets('marcar "Não contar" não volta a lista para o topo', (tester) async {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('item-t2')), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -431,7 +270,7 @@ void main() {
   testWidgets('"Não contar" numa parcela tira a compra inteira das faturas', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
@@ -480,7 +319,7 @@ void main() {
   testWidgets('recorrente criada à mão no cartão: prevista na fatura aberta', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
@@ -527,7 +366,7 @@ void main() {
   testWidgets('marcar uma transação como recorrente: a real já chegou, então não fica prevista', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
@@ -571,7 +410,7 @@ void main() {
   testWidgets('recorrente na conta: prevista no mês, soma nos gastos e no "Resta no mês"', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(textOf(tester, 'total'), r'R$ 30,00');
 
@@ -601,7 +440,7 @@ void main() {
   testWidgets('resumo: KPIs, categorias, favorecidos, série com tabela e conferência', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.bar_chart));
     await tester.pumpAndSettle();
@@ -635,7 +474,7 @@ void main() {
   testWidgets('avisos do sync aparecem no topo das abas', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store));
+    await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.text('Avisos da última sincronização'), findsOneWidget);
     expect(find.textContaining('Banco Exemplo: a última atualização no Meu Pluggy falhou (ERROR)'), findsOneWidget);
@@ -647,13 +486,13 @@ void main() {
   testWidgets('sem avisos, sem painel; credencial recusada mostra a falha', (tester) async {
     tallScreen(tester);
     final ok = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(ok, httpClient: cardsHttp));
+    await tester.pumpWidget(testApp(ok, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('syncWarnings')), findsNothing);
 
     final bad = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'errado', itemIds: [itemA]));
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(app(bad));
+    await tester.pumpWidget(testApp(bad));
     await tester.pumpAndSettle();
     expect(find.text('A sincronização falhou'), findsOneWidget);
     expect(find.textContaining('Confira as credenciais'), findsOneWidget);
@@ -678,7 +517,7 @@ void main() {
     final auth = FakeAuth();
     final db = AppDatabase(NativeDatabase.memory());
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpWidget(testApp(store, db: db, auth: auth));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lockScreen')), findsNothing); // desligado por padrão
     await background(tester);
@@ -728,7 +567,7 @@ void main() {
     final db = AppDatabase(NativeDatabase.memory());
     await db.setLockEnabled(true);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpWidget(testApp(store, db: db, auth: auth));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lockScreen')), findsOneWidget);
     expect(find.text('Muitas tentativas.'), findsOneWidget);
@@ -745,7 +584,7 @@ void main() {
     final auth = FakeAuth()..result = false;
     final db = _LockReadFailsDb();
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpWidget(testApp(store, db: db, auth: auth));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lockScreen')), findsOneWidget);
     expect(find.text('dezembro de 2026'), findsNothing);
@@ -759,7 +598,7 @@ void main() {
     // sem biometria nem PIN no aparelho não há como proteger: libera
     await tester.pumpWidget(const SizedBox());
     final noAuth = FakeAuth()..supported = false;
-    await tester.pumpWidget(app(store, db: _LockReadFailsDb(), auth: noAuth));
+    await tester.pumpWidget(testApp(store, db: _LockReadFailsDb(), auth: noAuth));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lockScreen')), findsNothing);
     expect(find.text('dezembro de 2026'), findsOneWidget);
@@ -770,7 +609,7 @@ void main() {
     final auth = FakeAuth()..supported = false;
     final db = AppDatabase(NativeDatabase.memory());
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpWidget(testApp(store, db: db, auth: auth));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Configurar Pluggy'));
     await tester.pumpAndSettle();
@@ -784,7 +623,7 @@ void main() {
   testWidgets('parcelas que o banco ainda não mandou entram previstas na próxima fatura', (tester) async {
     tallScreen(tester);
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
-    await tester.pumpWidget(app(store, httpClient: onlyCurrentParcelHttp));
+    await tester.pumpWidget(testApp(store, httpClient: onlyCurrentParcelHttp));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();

@@ -1,6 +1,4 @@
 // Cliente da Pluggy com HTTP simulado (dados sintéticos).
-import 'dart:convert';
-
 import 'package:controle_financeiro/data/connection_check.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/domain/domain.dart';
@@ -8,36 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const itemB = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-
-http.Response json(Object body, [int status = 200]) =>
-    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
-
-/// Servidor falso: conta as chamadas e responde por rota.
-class FakePluggy {
-  FakePluggy(this.routes);
-
-  final Map<String, http.Response Function(http.Request)> routes;
-  final List<String> calls = [];
-  int authCount = 0;
-
-  MockClient get client => MockClient((req) async {
-    final key = '${req.method} ${req.url.path}';
-    calls.add('$key${req.url.hasQuery ? '?${req.url.query}' : ''}');
-    if (key == 'POST /auth') {
-      authCount++;
-      final body = jsonDecode(req.body) as Map<String, Object?>;
-      if (body['clientSecret'] != 'segredo') return json({'message': 'invalid'}, 401);
-      return json({'apiKey': 'key$authCount'});
-    }
-    final route = routes[key];
-    return route == null ? json({'message': 'not found'}, 404) : route(req);
-  });
-
-  PluggyClient pluggy({String secret = 'segredo'}) =>
-      PluggyClient(clientId: 'id', clientSecret: secret, httpClient: client, sleep: (_) async {});
-}
+import '../helpers/pluggy_fake.dart';
 
 void main() {
   test('autentica e manda a apiKey no header', () async {
@@ -57,7 +26,7 @@ void main() {
   test('credencial recusada vira erro claro', () async {
     final fake = FakePluggy({});
     await expectLater(
-      fake.pluggy(secret: 'errado').authenticate(),
+      fake.pluggy(clientSecret: 'errado').authenticate(),
       throwsA(
         isA<PluggyException>()
             .having((e) => e.statusCode, 'statusCode', 401)
@@ -307,7 +276,7 @@ void main() {
 
   test('testar conexão com credencial errada falha logo', () async {
     final fake = FakePluggy({});
-    await expectLater(checkConnection(fake.pluggy(secret: 'x'), [itemA]), throwsA(isA<PluggyException>()));
+    await expectLater(checkConnection(fake.pluggy(clientSecret: 'x'), [itemA]), throwsA(isA<PluggyException>()));
     expect(fake.calls, ['POST /auth']);
   });
 }

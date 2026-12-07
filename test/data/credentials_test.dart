@@ -1,7 +1,7 @@
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+import '../helpers/pluggy_fake.dart';
 
 void main() {
   test('valida o formulário', () {
