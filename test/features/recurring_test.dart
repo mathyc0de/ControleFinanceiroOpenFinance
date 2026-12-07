@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Streaming'), findsOneWidget);
     expect(find.text('Cartão · Cartão Outro · reconhece "streaming"'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
     await tester.pumpAndSettle();
 
     // c2 fecha dia 28: a fatura de jan está aberta e a cobrança ainda não veio
@@ -142,7 +142,7 @@ void main() {
     );
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
     await tester.pumpAndSettle();
 
     expect(find.text('Conta — recorrentes previstas (estimativa)'), findsOneWidget);

@@ -18,6 +18,10 @@ class ControleFinanceiroApp extends StatelessWidget {
       title: 'Controle Financeiro',
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
+      // textos do sistema (copiar/colar, voltar, datas) em português
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => LockGate(child: child ?? const SizedBox.shrink()),
       home: const _Root(),
     );
