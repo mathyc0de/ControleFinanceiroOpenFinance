@@ -59,3 +59,6 @@ void tallScreen(WidgetTester tester) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
+
+/// O texto do `Text` com a chave dada.
+String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;

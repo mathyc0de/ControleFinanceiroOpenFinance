@@ -1,0 +1,69 @@
+// Primeira abertura e configuração das credenciais (Pluggy simulada).
+
+import 'package:controle_financeiro/data/credentials.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/memory_credentials_store.dart';
+import '../helpers/pluggy_fake.dart';
+import '../helpers/test_app.dart';
+
+void main() {
+  testWidgets('primeira abertura: configura, testa a conexão e salva', (tester) async {
+    final store = MemoryCredentialsStore();
+    await tester.pumpWidget(testApp(store));
+    await tester.pumpAndSettle();
+    expect(find.text('Configurar Pluggy'), findsOneWidget);
+
+    // validação local
+    await tester.tap(find.text('Testar conexão'));
+    await tester.pumpAndSettle();
+    expect(find.text('Informe o Client ID.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('clientId')), 'id');
+    await tester.enterText(find.byKey(const Key('clientSecret')), 'segredo');
+    await tester.enterText(find.byKey(const Key('itemIds')), itemA);
+    await tester.tap(find.text('Testar conexão'));
+    await tester.pumpAndSettle();
+    expect(find.text('Banco Exemplo'), findsOneWidget);
+    expect(find.textContaining('falhou (ERROR)'), findsOneWidget);
+    expect(find.text('Conta · Banco Exemplo'), findsOneWidget);
+    expect(await store.load(), isNull); // testar não salva
+
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect((await store.load())!.clientSecret, 'segredo');
+    // a tela inicial sincroniza ao abrir
+    expect(find.text('dezembro de 2026'), findsOneWidget); // subtítulo do título grande "Mês atual"
+    expect(find.textContaining('Atualizado em 04/12/2026'), findsOneWidget);
+    expect(find.textContaining('· 1 aviso'), findsOneWidget);
+    expect(find.text('Informe o salário'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('total'))).data, r'R$ 30,00');
+  });
+
+  testWidgets('secret errado não é salvo', (tester) async {
+    final store = MemoryCredentialsStore();
+    await tester.pumpWidget(testApp(store));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('clientId')), 'id');
+    await tester.enterText(find.byKey(const Key('clientSecret')), 'errado');
+    await tester.enterText(find.byKey(const Key('itemIds')), itemA);
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Confira as credenciais'), findsOneWidget);
+    expect(await store.load(), isNull);
+  });
+
+  testWidgets('com credenciais salvas abre a tela inicial; o secret não aparece', (tester) async {
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(testApp(store));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 1 aviso'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Já salvo. Deixe em branco para manter.'), findsOneWidget);
+    expect(find.text('segredo'), findsNothing);
+    expect(find.text(itemA), findsOneWidget);
+  });
+}
