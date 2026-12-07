@@ -135,6 +135,32 @@ void main() {
     expect(pendingBankRecurrings(noRent, [aluguel], '2026-10', today), isEmpty); // mês acabou
   });
 
+  test('conta: débito agendado (data depois de hoje) não cumpre a recorrente antes de sair', () {
+    final txs = classifyAll([tx('ag', 'BANK', '2026-11-25T12:00:00Z', -80, desc: 'Aluguel', status: 'PENDING')]);
+    const rent = Recurring(
+      id: 9,
+      name: 'Aluguel',
+      amount: 80,
+      accountId: 'bank',
+      accountType: 'BANK',
+      matchText: 'aluguel',
+    );
+    MonthForecast fc(String today) => forecastMonth(
+      txs,
+      const [],
+      '2026-11',
+      today,
+      1000,
+      includeCardEstimate: false,
+      includeBankOther: false,
+      recurrings: [rent],
+    );
+    expect(fc(today).total, 80); // hoje (20/11): ainda prevista
+    expect(fc(today).predicted.map((r) => r.id), [9]);
+    expect(fc('2026-11-25').total, 80); // no dia: saiu, vale o real
+    expect(fc('2026-11-25').predicted, isEmpty);
+  });
+
   test('conta: mês futuro tem a prevista, e o aluguel sai da média (sem dupla contagem)', () {
     final plain = forecastMonth(base, bills, '2026-12', today, 5000);
     final withRec = forecastMonth(base, bills, '2026-12', today, 5000, recurrings: [aluguel]);

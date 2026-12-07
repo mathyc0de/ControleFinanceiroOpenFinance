@@ -85,11 +85,15 @@ List<Recurring> pendingCardRecurrings(
 ];
 
 /// Recorrentes da conta corrente ainda sem a cobrança real em `month` (o mês atual ou
-/// um futuro; num mês que já acabou, nada fica previsto).
+/// um futuro; num mês que já acabou, nada fica previsto). Só cumpre a recorrente a
+/// cobrança que já saiu (data até hoje): um débito agendado para depois de hoje não
+/// entra nos "Gastos na conta já feitos", então a prevista continua valendo por ele.
 List<Recurring> pendingBankRecurrings(List<ClassifiedTx> txs, List<Recurring> recurrings, String month, String today) {
   if (month.compareTo(today.substring(0, 7)) < 0) return const [];
   return [
     for (final r in recurrings)
-      if (r.isBank && !txs.any((t) => !t.isCard && t.month == month && matchesRecurring(t, r))) r,
+      if (r.isBank &&
+          !txs.any((t) => !t.isCard && t.month == month && t.localDate.compareTo(today) <= 0 && matchesRecurring(t, r)))
+        r,
   ];
 }
