@@ -37,7 +37,11 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     super.dispose();
   }
 
-  bool get _enabled => ref.read(lockEnabledProvider).value ?? false;
+  /// Erro ao ler a preferência conta como ligado: na dúvida, trava.
+  bool get _enabled {
+    final v = ref.read(lockEnabledProvider);
+    return v.value ?? v.hasError;
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -80,11 +84,13 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final enabled = ref.watch(lockEnabledProvider);
-    if (_locked == null && enabled.hasValue) {
-      _locked = enabled.value!;
+    if (_locked == null && (enabled.hasValue || enabled.hasError)) {
+      // erro ao ler a preferência: trava (o bloqueio pode estar ligado); o desbloqueio
+      // libera direto se o aparelho não tiver biometria nem PIN
+      _locked = enabled.value ?? true;
       if (_locked!) WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
     }
-    final hidden = _locked ?? !enabled.hasError; // erro ao ler: não trava o app
+    final hidden = _locked ?? true;
     return Stack(
       children: [
         Offstage(
@@ -93,8 +99,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
         ),
         if (_locked == true) _LockScreen(busy: _authenticating, error: _error, onUnlock: _unlock),
         if (_covered && _locked != true) const _PrivacyCover(),
-        if (_locked == null && !enabled.hasError)
-          ColoredBox(color: context.colors.bgGrouped, child: const SizedBox.expand()),
+        if (_locked == null) ColoredBox(color: context.colors.bgGrouped, child: const SizedBox.expand()),
       ],
     );
   }

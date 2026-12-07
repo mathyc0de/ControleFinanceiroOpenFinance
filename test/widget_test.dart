@@ -738,6 +738,31 @@ void main() {
     expect(find.text('dezembro de 2026'), findsOneWidget);
   });
 
+  testWidgets('bloqueio: erro ao ler a preferência trava o app (não abre sem desbloquear)', (tester) async {
+    tallScreen(tester);
+    final auth = FakeAuth()..result = false;
+    final db = _LockReadFailsDb();
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(app(store, db: db, auth: auth));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockScreen')), findsOneWidget);
+    expect(find.text('dezembro de 2026'), findsNothing);
+    expect(auth.calls, 1);
+
+    auth.result = true;
+    await tester.tap(find.text('Desbloquear'));
+    await tester.pumpAndSettle();
+    expect(find.text('dezembro de 2026'), findsOneWidget);
+
+    // sem biometria nem PIN no aparelho não há como proteger: libera
+    await tester.pumpWidget(const SizedBox());
+    final noAuth = FakeAuth()..supported = false;
+    await tester.pumpWidget(app(store, db: _LockReadFailsDb(), auth: noAuth));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lockScreen')), findsNothing);
+    expect(find.text('dezembro de 2026'), findsOneWidget);
+  });
+
   testWidgets('aparelho sem biometria nem PIN: não liga o bloqueio', (tester) async {
     tallScreen(tester);
     final auth = FakeAuth()..supported = false;
@@ -783,4 +808,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, r'R$ 0,00');
   });
+}
+
+/// Banco em que ler a preferência do bloqueio falha.
+class _LockReadFailsDb extends AppDatabase {
+  _LockReadFailsDb() : super(NativeDatabase.memory());
+
+  @override
+  Future<bool> lockEnabled() async => throw StateError('falha ao ler');
 }
