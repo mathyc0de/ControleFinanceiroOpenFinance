@@ -121,7 +121,7 @@ void main() {
     var n = 0;
     final waits = <Duration>[];
     final fake = FakePluggy({
-      'GET /bills': (_) => ++n < 3 ? json({'message': 'slow down'}, n == 1 ? 429 : 503) : json({'results': []}),
+      'GET /bills': (_) => ++n < 3 ? json({'message': 'slow down'}, n == 1 ? 429 : 503) : json({'results': <Object>[]}),
     });
     final client = PluggyClient(
       clientId: 'id',
@@ -149,7 +149,7 @@ void main() {
     final flaky = MockClient((req) async {
       if (req.url.path == '/auth') return json({'apiKey': 'k'});
       if (++n == 1) throw http.ClientException('offline');
-      return json({'results': []});
+      return json({'results': <Object>[]});
     });
     final ok = PluggyClient(clientId: 'id', clientSecret: 's', httpClient: flaky, sleep: (_) async {});
     expect(await ok.bills('card'), isEmpty);

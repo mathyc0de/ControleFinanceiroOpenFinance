@@ -1,6 +1,8 @@
 /// Peças comuns às telas do app.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -353,7 +355,7 @@ class IgnoreSheet extends ConsumerWidget {
                     trailing: const Chevron(),
                     onTap: () {
                       Navigator.of(context).pop();
-                      openRecurringForm(context, editing: recurring);
+                      unawaited(openRecurringForm(context, editing: recurring));
                     },
                   )
                 else
@@ -365,7 +367,7 @@ class IgnoreSheet extends ConsumerWidget {
                     trailing: const Chevron(),
                     onTap: () {
                       Navigator.of(context).pop();
-                      openRecurringForm(context, from: t);
+                      unawaited(openRecurringForm(context, from: t));
                     },
                   ),
               ],

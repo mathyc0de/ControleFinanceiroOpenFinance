@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,7 +59,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
         _error = null;
       case AppLifecycleState.resumed:
         setState(() => _covered = false);
-        if (_locked == true) _unlock();
+        if (_locked == true) unawaited(_unlock());
       case AppLifecycleState.detached:
         break;
     }

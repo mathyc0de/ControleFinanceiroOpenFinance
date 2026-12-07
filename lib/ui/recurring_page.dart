@@ -32,7 +32,7 @@ class RecurringsPage extends ConsumerWidget {
         AsyncData(value: final d) when d.recurrings.isEmpty => ListView(
           padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
           children: [
-            Center(child: IconTile(Icons.event_repeat_rounded)),
+            const Center(child: IconTile(Icons.event_repeat_rounded)),
             const SizedBox(height: 16),
             Text(
               'Nenhuma recorrente ainda.\n\n'

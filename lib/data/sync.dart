@@ -144,7 +144,7 @@ class SyncService {
                     );
                   }
                   bills.addAll(bs.where((b) => b.isValid));
-                } catch (e) {
+                } on Object catch (e) {
                   errors.add('Faturas do cartão ${a.name}: ${_message(e)}');
                 }
               }
@@ -152,11 +152,11 @@ class SyncService {
               fetched.addAll(txs);
               if (complete) synced.add(a.id);
               txCount += txs.length;
-            } catch (e) {
+            } on Object catch (e) {
               errors.add('$label, conta ${accountLabel(a.type, a.name)}: ${_message(e)}');
             }
           }
-        } catch (e) {
+        } on Object catch (e) {
           errors.add('$label: ${_message(e)}');
         }
       }
@@ -187,7 +187,7 @@ class SyncService {
             ],
             removedAccountIds: removed,
           );
-        } catch (e) {
+        } on Object catch (e) {
           errors.add('Não foi possível gravar os dados no aparelho: $e');
           status = SyncStatus.error;
         }

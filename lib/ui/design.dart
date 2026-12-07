@@ -5,10 +5,9 @@ library;
 
 import 'dart:ui' show FontFeature, ImageFilter;
 
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoActivityIndicator, CupertinoPageTransitionsBuilder, CupertinoSwitch;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 /// Cores semânticas (espelham as do iOS), com o verde-azulado do app como destaque.
@@ -214,7 +213,7 @@ ThemeData appTheme(Brightness brightness) {
     labelMedium: on(AppText.footnote.copyWith(fontWeight: FontWeight.w600), c.labelSecondary),
     labelSmall: on(AppText.caption1, c.labelSecondary),
   );
-  final capsule = WidgetStatePropertyAll<OutlinedBorder>(const StadiumBorder());
+  const capsule = WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder());
   ButtonStyle button(Color bg, Color fg, {TextStyle? text}) => ButtonStyle(
     backgroundColor: WidgetStateProperty.resolveWith(
       (s) => s.contains(WidgetState.disabled) ? bg.withValues(alpha: bg.a * 0.35) : bg,

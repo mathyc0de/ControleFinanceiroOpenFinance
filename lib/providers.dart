@@ -169,7 +169,7 @@ class SyncController extends Notifier<bool> {
     state = true;
     try {
       return await ref.read(syncServiceProvider).run(creds);
-    } catch (_) {
+    } on Object {
       return null;
     } finally {
       ref.invalidate(lastSyncProvider);

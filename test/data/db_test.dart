@@ -73,7 +73,7 @@ void main() {
     // banco v2: chaves antigas (data da compra ou valor arredondado) e user_version = 2
     final v2 = AppDatabase(NativeDatabase(file));
     await v2.replaceSyncedData(accounts: const [], transactions: txs, bills: const []);
-    await v2.setIgnored('card|2026-10-13|10|loja parcelada', true, at: DateTime.utc(2026, 11, 1));
+    await v2.setIgnored('card|2026-10-13|10|loja parcelada', true, at: DateTime.utc(2026, 11));
     await v2.setIgnored('card|outra loja|10|34', true, at: DateTime.utc(2026, 11, 2));
     await v2.setIgnored('id:pix', true, at: DateTime.utc(2026, 11, 3));
     await v2.setIgnored('chave-sem-transacao', true, at: DateTime.utc(2026, 11, 4));

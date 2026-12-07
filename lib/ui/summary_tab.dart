@@ -308,7 +308,6 @@ class _SeriesChart extends StatelessWidget {
       spots: [for (final (i, p) in series.indexed) FlSpot(i.toDouble(), y(p))],
       color: color,
       barWidth: 2.5,
-      isCurved: false,
       dotData: FlDotData(
         getDotPainter: (_, _, _, _) =>
             FlDotCirclePainter(radius: 3.5, color: color, strokeWidth: 2, strokeColor: c.bgElevated),
