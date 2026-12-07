@@ -354,6 +354,23 @@ void main() {
     expect((await failing.lastSyncLog())!.status, 'error');
   });
 
+  test('paginação que não termina: grava o que veio, com aviso, sem apagar pendentes', () async {
+    fake.txs['contaA'] = [tx('pA', '2026-12-03', -20, status: 'PENDING'), tx('velha', '2026-11-03', -5)];
+    await sync.run(creds);
+
+    final truncating = SyncService(
+      db,
+      (c) => _TruncatingClient(fake, {
+        'contaA': [tx('novaA', '2026-12-04', -7)],
+      }),
+      now: () => DateTime.utc(2026, 12, 4, 15),
+    );
+    final r = await truncating.run(creds);
+    expect(r.status, SyncStatus.partial);
+    expect(r.errors.single, contains('paginação de transações não terminou'));
+    expect((await statusById()).keys, containsAll(['pA', 'velha', 'novaA']));
+  });
+
   test('chamadas simultâneas usam a mesma execução', () async {
     final results = await Future.wait([sync.run(creds), sync.run(creds)]);
     expect(identical(results[0], results[1]), isTrue);
@@ -390,4 +407,21 @@ class _FailingWriteDb extends AppDatabase {
     required List<Bill> bills,
     Set<String> removedAccountIds = const {},
   }) async => throw StateError('disco cheio');
+}
+
+/// Cliente cujo cursor de transações não termina nas contas dadas: devolve só as dadas.
+class _TruncatingClient extends PluggyClient {
+  _TruncatingClient(FakePluggy fake, this.partial)
+    : super(clientId: 'id', clientSecret: 'segredo', httpClient: fake.client, sleep: (_) async {});
+
+  final Map<String, List<Map<String, Object?>>> partial;
+
+  @override
+  Future<List<Tx>> transactions(Account account) async {
+    final p = partial[account.id];
+    if (p == null) return super.transactions(account);
+    throw PluggyTruncatedException('a paginação de transações não terminou', [
+      for (final t in p) normalizePluggyTx(t, account),
+    ]);
+  }
 }

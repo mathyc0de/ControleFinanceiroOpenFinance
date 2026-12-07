@@ -216,13 +216,23 @@ void main() {
     ]);
   });
 
-  test('cursor que nunca termina é interrompido', () async {
+  test('cursor que nunca termina é interrompido, com o que já foi lido', () async {
+    var n = 0;
     final fake = FakePluggy({
-      'GET /v2/transactions': (_) => json({'results': [], 'next': '?accountId=card&after=x'}),
+      'GET /v2/transactions': (_) => json({
+        'results': [
+          {'id': 't${n++}', 'date': '2026-11-10T12:00:00.000Z', 'amount': 1},
+        ],
+        'next': '?accountId=card&after=x',
+      }),
     });
     await expectLater(
       fake.pluggy().transactions(const Account(id: 'card', type: 'CREDIT')),
-      throwsA(isA<PluggyException>().having((e) => e.message, 'message', contains('Paginação'))),
+      throwsA(
+        isA<PluggyTruncatedException>()
+            .having((e) => e.message, 'message', contains('paginação'))
+            .having((e) => e.partial.length, 'partial', PluggyClient.maxPages),
+      ),
     );
     expect(fake.calls.where((c) => c.contains('transactions')).length, PluggyClient.maxPages);
   });
@@ -251,6 +261,7 @@ void main() {
     final bills = await c.bills('card');
     expect([bills.single.accountId, bills.single.dueDate, bills.single.totalAmount], ['card', '2026-12-08', 350]);
     expect(fake.authCount, 1); // a apiKey é reaproveitada
+    expect(fake.calls, contains('GET /bills?accountId=card&pageSize=500'));
   });
 
   test('testar conexão: status e avisos por banco; um banco com erro não derruba o outro', () async {

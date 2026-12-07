@@ -33,6 +33,13 @@ class PluggyException implements Exception {
   String toString() => message;
 }
 
+/// O cursor de transações passou do limite de páginas: `partial` tem o que foi lido.
+class PluggyTruncatedException extends PluggyException {
+  PluggyTruncatedException(super.message, this.partial);
+
+  final List<Tx> partial;
+}
+
 typedef Sleep = Future<void> Function(Duration);
 
 Future<void> _realSleep(Duration d) => Future<void>.delayed(d);
@@ -58,8 +65,13 @@ class PluggyClient {
   final Sleep _sleep;
   String? _apiKey;
 
-  /// Máximo de páginas de transações por conta (proteção contra cursor em laço).
+  /// Máximo de páginas de transações por conta (proteção contra cursor em laço). Com
+  /// 500 por página (o padrão e o máximo do /v2/transactions), são 100 mil transações.
   static const int maxPages = 200;
+
+  /// Tamanho de página das listagens paginadas por número de página (/bills): o
+  /// máximo da Pluggy, que hoje também é o padrão.
+  static const int pageSize = 500;
 
   void close() => _http.close();
 
@@ -179,7 +191,8 @@ class PluggyClient {
     return [for (final a in _results(body)) normalizeAccount(itemId, a)];
   }
 
-  /// Todo o histórico da conta, percorrendo o cursor.
+  /// Todo o histórico da conta, percorrendo o cursor. Se o cursor não terminar em
+  /// `maxPages` páginas, lança `PluggyTruncatedException` com o que já foi lido.
   Future<List<Tx>> transactions(Account account) async {
     final out = <Tx>[];
     var path = '/v2/transactions?accountId=${Uri.encodeComponent(account.id)}';
@@ -191,11 +204,14 @@ class PluggyClient {
       path = '/v2/transactions${next.startsWith('?') ? next : '?$next'}';
     }
     final short = account.id.length > 8 ? account.id.substring(0, 8) : account.id;
-    throw PluggyException('Paginação de transações não terminou (conta $short…).');
+    throw PluggyTruncatedException(
+      'a paginação de transações não terminou (conta $short…); ficaram só as ${out.length} primeiras.',
+      out,
+    );
   }
 
   Future<List<Bill>> bills(String accountId) async {
-    final body = await get('/bills?accountId=${Uri.encodeComponent(accountId)}');
+    final body = await get('/bills?accountId=${Uri.encodeComponent(accountId)}&pageSize=$pageSize');
     return [for (final b in _results(body)) normalizeBill(accountId, b)];
   }
 }

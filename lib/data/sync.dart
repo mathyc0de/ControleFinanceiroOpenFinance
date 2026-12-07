@@ -120,7 +120,16 @@ class SyncService {
           for (final a in accs) {
             // uma conta com erro não derruba as outras do mesmo banco
             try {
-              final txs = await client.transactions(a);
+              List<Tx> txs;
+              var complete = true;
+              try {
+                txs = await client.transactions(a);
+              } on PluggyTruncatedException catch (e) {
+                // grava o que veio, com aviso; sem a lista inteira, nenhuma pendente sai
+                txs = e.partial;
+                complete = false;
+                errors.add('$label, conta ${accountLabel(a.type, a.name)}: ${e.message}');
+              }
               for (final w in accountWarnings(a, txs.length)) {
                 errors.add('$label, ${accountLabel(a.type, a.name)}: $w.');
               }
@@ -141,7 +150,7 @@ class SyncService {
               }
               accounts.add(a);
               fetched.addAll(txs);
-              synced.add(a.id);
+              if (complete) synced.add(a.id);
               txCount += txs.length;
             } catch (e) {
               errors.add('$label, conta ${accountLabel(a.type, a.name)}: ${_message(e)}');
