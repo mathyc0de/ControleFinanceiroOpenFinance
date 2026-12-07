@@ -60,7 +60,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
             value: brl(b.installmentsTotal),
             note: [
               '${b.installmentsCount} ${b.installmentsCount == 1 ? 'parcela' : 'parcelas'}',
-              if (b.items.where((t) => t.tx.isProjected).length case final n when n > 0)
+              if (b.items.list.where((t) => t.tx.isProjected).length case final n when n > 0)
                 '$n ${n == 1 ? 'prevista' : 'previstas'} (o banco ainda não mandou)',
             ].join('; '),
           ),
@@ -88,7 +88,8 @@ class _BillsTabState extends ConsumerState<BillsTab> {
               value: brl(b.officialTotal!),
               valueKey: const Key('billOfficial'),
             ),
-          if (b.ignoredTotal != 0) AmountRow(label: '"Não contar" (fora do total)', value: brl(b.ignoredTotal)),
+          if (b.items.ignoredTotal != 0)
+            AmountRow(label: '"Não contar" (fora do total)', value: brl(b.items.ignoredTotal)),
         ],
       ),
       if (cards.length > 1)
@@ -117,8 +118,8 @@ class _BillsTabState extends ConsumerState<BillsTab> {
           accounts: accounts,
         ),
       ItemsSection(
-        header: 'Itens: ${brl(b.itemsTotal)} (${b.itemsCount} ${b.itemsCount == 1 ? 'item' : 'itens'})',
-        items: b.items,
+        header: 'Itens: ${brl(b.items.total)} (${b.items.count} ${b.items.count == 1 ? 'item' : 'itens'})',
+        items: b.items.list,
         accounts: accounts,
         empty: 'Nenhuma compra lançada nesta fatura.',
       ),

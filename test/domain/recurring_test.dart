@@ -67,7 +67,7 @@ void main() {
     final dec = billView(txs, bills, '2026-12', today, recurrings: [streaming]);
     expect(dec.predicted, isEmpty);
     expect(dec.total, approx(without.total + 30));
-    expect(dec.items.map((t) => t.id), contains('real'));
+    expect(dec.items.list.map((t) => t.id), contains('real'));
     // a fatura seguinte continua com a prevista
     expect(billView(txs, bills, '2027-01', today, recurrings: [streaming]).predictedTotal, 30);
   });
@@ -190,5 +190,37 @@ void main() {
     final bv = billView(txs, bills, '2026-12', today, recurrings: [rec]);
     expect(bv.predicted.map((r) => r.id), [1]);
     expect(bv.total, approx(0)); // −39,90 do estorno + 39,90 previsto
+  });
+
+  test('formulário da recorrente: valida e mostra o que ela reconheceria', () {
+    String? check({
+      String name = 'Streaming',
+      double? amount = 30,
+      String? accountId = 'card',
+      String match = 'stream',
+    }) => validateRecurring(name: name, amount: amount, accountId: accountId, matchText: match);
+    expect(check(), isNull);
+    expect(check(name: '  '), 'Informe o nome.');
+    expect(check(amount: null), 'Informe o valor, ex.: 39,90');
+    expect(check(amount: 0), 'Informe o valor, ex.: 39,90');
+    expect(check(accountId: null), 'Escolha o cartão ou a conta.');
+    expect(check(match: ' ab  '), 'O texto de reconhecimento precisa de pelo menos 3 letras.');
+
+    final txs = [...base, cardCharge('real', 30, '2026-12')];
+    expect(recurringMatches(txs, 'card', 'streaming plus').map((t) => t.id), ['real']);
+    expect(recurringMatches(txs, 'bank', 'streaming plus'), isEmpty); // outra conta
+    expect(recurringMatches(txs, 'card', ''), isEmpty);
+  });
+
+  test('ledger: a recorrente que a transação cumpre', () {
+    final real = cardCharge('real', 30, '2026-12');
+    final ledger = Ledger(
+      txs: [...base, real],
+      bills: bills,
+      accounts: const {},
+      recurrings: const [aluguel, streaming],
+    );
+    expect(ledger.recurringOf(real)?.id, 1);
+    expect(ledger.recurringOf(base.firstWhere((t) => t.id == 'd1')), isNull);
   });
 }

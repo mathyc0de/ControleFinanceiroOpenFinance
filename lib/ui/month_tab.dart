@@ -95,13 +95,13 @@ class MonthTab extends ConsumerWidget {
         ),
       _itemSection(
         'Cartão: fatura que vence em ${monthLabel(fc.month)}',
-        fc.items.where((t) => t.isCard).toList(),
+        fc.cardItems,
         accounts,
         'Nenhuma compra nesta fatura.',
       ),
       _itemSection(
         'Conta: Pix e débitos até hoje',
-        fc.items.where((t) => !t.isCard).toList(),
+        fc.bankItems,
         accounts,
         'Nenhum Pix ou débito neste mês.',
         footer: 'Toque num item para não contar ou marcar como recorrente.',
@@ -110,25 +110,16 @@ class MonthTab extends ConsumerWidget {
   }
 
   /// "Cartão: ... · 3 · R$ 120,00 (+ R$ 50,00 em "Não contar")" e a lista.
-  Widget _itemSection(
-    String title,
-    List<ClassifiedTx> items,
-    Map<String, Account> accounts,
-    String empty, {
-    String? footer,
-  }) {
-    final own = items.where((t) => !t.isIgnored);
-    final ignored = round2(sumOf(items.where((t) => t.isIgnored), (t) => t.value));
-    return ItemsSection(
-      header:
-          '$title · ${own.length} · ${brl(round2(sumOf(own, (t) => t.value)))}'
-          '${ignored != 0 ? ' (+ ${brl(ignored)} em "Não contar")' : ''}',
-      footer: footer,
-      items: items,
-      accounts: accounts,
-      empty: empty,
-    );
-  }
+  Widget _itemSection(String title, ItemGroup group, Map<String, Account> accounts, String empty, {String? footer}) =>
+      ItemsSection(
+        header:
+            '$title · ${group.count} · ${brl(group.total)}'
+            '${group.ignoredTotal != 0 ? ' (+ ${brl(group.ignoredTotal)} em "Não contar")' : ''}',
+        footer: footer,
+        items: group.list,
+        accounts: accounts,
+        empty: empty,
+      );
 
   Future<void> _editSalary(BuildContext context, WidgetRef ref) async {
     final current = ref.read(salaryProvider).value;

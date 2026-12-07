@@ -79,48 +79,15 @@ final todayProvider = Provider<String>((ref) {
 });
 
 /// Tudo o que o aparelho guarda, já classificado com as marcações do usuário.
-class LocalData {
-  const LocalData({required this.txs, required this.bills, required this.accounts, this.recurrings = const []});
-
-  final List<ClassifiedTx> txs;
-  final List<Bill> bills;
-  final Map<String, Account> accounts;
-
-  /// Com o tipo da conta (cartão ou conta corrente) vindo da tabela de contas.
-  final List<Recurring> recurrings;
-
-  /// As transações mais as parcelas futuras que o banco ainda não mandou (para as
-  /// faturas e o mês; o resumo e as médias usam só as reais).
-  List<ClassifiedTx> withProjected(String today) => [...txs, ...projectedInstallments(txs, bills, today)];
-
-  /// A recorrente que esta transação cumpre (null: nenhuma).
-  Recurring? recurringOf(ClassifiedTx t) {
-    for (final r in recurrings) {
-      if (matchesRecurring(t, r)) return r;
-    }
-    return null;
-  }
-}
-
-final localDataProvider = FutureProvider<LocalData>((ref) async {
+final localDataProvider = FutureProvider<Ledger>((ref) async {
   final db = ref.watch(databaseProvider);
   final ignored = await db.ignoredKeys();
   final accounts = {for (final a in await db.allAccounts()) a.id: a};
-  return LocalData(
+  return Ledger(
     txs: classifyAll(await db.allTransactions(), ignoredKeys: ignored),
     bills: await db.allBills(),
     accounts: accounts,
-    recurrings: [
-      for (final r in await db.allRecurrings())
-        Recurring(
-          id: r.id,
-          name: r.name,
-          amount: r.amount,
-          accountId: r.accountId,
-          accountType: accounts[r.accountId]?.type ?? '',
-          matchText: r.matchText,
-        ),
-    ],
+    recurrings: await db.allRecurrings(accounts),
   );
 });
 
@@ -259,54 +226,6 @@ class MarkActions {
     await _ref.read(databaseProvider).deleteRecurring(id);
     _ref.invalidate(localDataProvider);
   }
-}
-
-/// Tudo o que a aba Resumo mostra para um mês.
-class SummaryView {
-  const SummaryView({
-    required this.month,
-    required this.months,
-    required this.categories,
-    required this.spent,
-    required this.previous,
-    required this.income,
-    required this.top,
-    required this.series,
-    required this.checks,
-  });
-
-  final String month;
-
-  /// Meses disponíveis no seletor, do mais recente para o mais antigo.
-  final List<String> months;
-  final List<CategoryRow> categories;
-
-  /// Gasto no mês e no mês anterior (soma das categorias) e entradas no mês.
-  final double spent;
-  final double previous;
-  final double income;
-  final List<CounterpartyRow> top;
-  final List<MonthPoint> series;
-  final List<BillCheckRow> checks;
-}
-
-/// Monta o Resumo de `month` (null: o mês mais recente com transações).
-SummaryView? summaryOf(LocalData data, String? month, String today) {
-  final months = availableMonths(data.txs, today);
-  if (months.isEmpty) return null;
-  final m = month != null && months.contains(month) ? month : months.first;
-  final cats = byCategory(data.txs, m, today);
-  return SummaryView(
-    month: m,
-    months: months,
-    categories: cats,
-    spent: round2(sumOf(cats, (r) => r.current)),
-    previous: round2(sumOf(cats, (r) => r.previous)),
-    income: round2(sumOf(data.txs.where((t) => t.kind == TxKind.income && t.month == m), (t) => t.amount)),
-    top: topCounterparties(data.txs, m, today),
-    series: monthlySeries(data.txs, today),
-    checks: billCheck(data.txs, data.bills),
-  );
 }
 
 /// Biometria/PIN do aparelho (os testes trocam por uma versão simulada).

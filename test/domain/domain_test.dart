@@ -120,15 +120,14 @@ void main() {
     expect(lines.containsKey('Gastos na conta já feitos'), isFalse); // mês futuro
     expect(fc.total, approx(100 + 250 + 1530));
     expect(fc.remaining, approx(5000 - fc.total));
-    expect(fc.isCurrentMonth, isFalse);
-    expect(fc.items.map((t) => t.id).toList()..sort(), ['d1', 'd2', 'd3']);
-    expect(fc.itemsTotal, 350);
+    expect(fc.cardItems.list.map((t) => t.id).toList()..sort(), ['d1', 'd2', 'd3']);
+    expect(fc.cardItems.total, 350);
+    expect(fc.bankItems.list, isEmpty);
   });
 
   test('mês atual: fatura que vence no mês + conta já gasta + estimativa do resto do mês', () {
     final fc = forecastMonth(fixture(), bills, '2026-11', today, 5000);
     final lines = linesOf(fc);
-    expect(fc.isCurrentMonth, isTrue);
     expect(lines['Fatura do cartão — parcelas'], 0);
     expect(lines['Fatura do cartão — outras compras já lançadas'], 900);
     expect(lines.containsKey('Fatura do cartão — compras que ainda vão entrar'), isFalse); // já fechou
@@ -136,19 +135,11 @@ void main() {
     expect(lines['Gastos na conta — estimativa até o fim do mês'], approx(1530 * 10 / 30));
     expect(fc.total, approx(900 + 1500 + 510));
     expect(fc.remaining, approx(5000 - 2910));
-    // lista: tudo que já está lançado no mês, mais recente primeiro
-    expect(
-      [
-        for (final t in fc.items) [t.id, t.value],
-      ],
-      [
-        ['r3', 1500],
-        ['s2', 900],
-      ],
-    );
-    expect(fc.itemsTotal, 2400);
-    expect(fc.itemsCount, 2);
-    expect(fc.items[0].key, 'id:r3');
+    // listas: o que já está lançado no mês, na fatura e na conta
+    expect([for (final t in fc.cardItems.list) (t.id, t.value)], [('s2', 900)]);
+    expect([for (final t in fc.bankItems.list) (t.id, t.value)], [('r3', 1500)]);
+    expect([fc.cardItems.total, fc.cardItems.count, fc.bankItems.total, fc.bankItems.count], [900, 1, 1500, 1]);
+    expect(fc.bankItems.list[0].key, 'id:r3');
   });
 
   test('previsão respeita as opções', () {
@@ -199,12 +190,15 @@ void main() {
       final byCard = billViewsByCard(txs, bills2, month, today);
       expect(byCard.keys, ['card', 'card2']);
       expect(sumOf(byCard.values, (b) => b.total), approx(all.total), reason: month);
-      expect(byCard.values.expand((b) => b.items).map((t) => t.id).toSet(), all.items.map((t) => t.id).toSet());
+      expect(
+        byCard.values.expand((b) => b.items.list).map((t) => t.id).toSet(),
+        all.items.list.map((t) => t.id).toSet(),
+      );
     }
     final dec = billViewsByCard(txs, bills2, '2026-12', today);
     expect(dec['card2']!.launched, 80);
-    expect(dec['card2']!.items.single.id, 'k2');
-    expect(dec['card']!.items.map((t) => t.id), isNot(contains('k2')));
+    expect(dec['card2']!.items.list.single.id, 'k2');
+    expect(dec['card']!.items.list.map((t) => t.id), isNot(contains('k2')));
     // fatura de nov: a do card2 tem total oficial; a do card também
     final nov = billViewsByCard(txs, bills2, '2026-11', today);
     expect([nov['card']!.officialTotal, nov['card2']!.officialTotal], [1000, 600]);
@@ -292,12 +286,12 @@ void main() {
     expect(t['j1']!.kind, TxKind.ignored); // a outra parcela da mesma compra
     final fc = forecastMonth(txs, bills, '2026-12', today, 5000);
     expect(linesOf(fc)['Fatura do cartão — parcelas'], 0);
-    expect(fc.ignoredTotal, 100);
-    final d2 = fc.items.firstWhere((i) => i.id == 'd2'); // continua listada (para poder desmarcar)
+    expect(fc.cardItems.ignoredTotal, 100);
+    final d2 = fc.cardItems.list.firstWhere((i) => i.id == 'd2'); // continua listada (para poder desmarcar)
     expect(d2.isIgnored, isTrue);
-    expect(fc.itemsTotal, 250);
-    expect(fc.lines[0].detail, contains('Não contar'));
-    expect(forecastMonth(txs, bills, '2027-01', today, 0).installmentsTotal, 0); // vale p/ todas
+    expect(fc.cardItems.total, 250);
+    expect(fc.lines[0].detail, contains('"Não contar" (R\$ 100,00)'));
+    expect(billView(txs, bills, '2027-01', today).installmentsTotal, 0); // vale p/ todas
     final dec = billCheck(txs, [
       ...bills,
       const Bill(id: 'b12', accountId: 'card', dueDate: '2026-12-08', closingDate: '2026-12-01', totalAmount: 350),
@@ -311,8 +305,9 @@ void main() {
     final txs = fixture(ignoredKeys: {'id:r3'});
     final fc = forecastMonth(txs, bills, '2026-11', today, 0);
     expect(linesOf(fc)['Gastos na conta já feitos'], 0);
-    expect(fc.ignoredTotal, 1500);
-    expect(fc.items.firstWhere((i) => i.id == 'r3').isIgnored, isTrue);
+    expect(fc.bankItems.ignoredTotal, 1500);
+    expect(fc.bankItems.list.firstWhere((i) => i.id == 'r3').isIgnored, isTrue);
+    expect(fc.lines[0].detail, contains('"Não contar" (R\$ 1.500,00)'));
     expect(byId(txs)['r2']!.kind, TxKind.expense); // os outros meses do mesmo favorecido seguem contando
   });
 
@@ -347,6 +342,22 @@ void main() {
     final chk = {for (final r in billCheck(fixture(), bills)) r.billMonth: r};
     expect(chk['2026-09']!.transactions, 900);
     expect(chk['2026-09']!.difference, 100);
+    expect(chk['2026-09']!.matches, isFalse);
+    BillCheckRow row(double difference) =>
+        BillCheckRow(billMonth: '2026-12', accountId: 'card', total: 0, transactions: 0, difference: difference);
+    expect([row(0).matches, row(0.01).matches, row(-0.01).matches, row(0.02).matches], [true, true, true, false]);
+  });
+
+  test('resumo do mês: o escolhido ou o mais recente, com KPIs e listas', () {
+    final ledger = Ledger(txs: fixture(), bills: bills, accounts: const {});
+    final v = summaryOf(ledger, null, today)!;
+    expect(v.month, '2026-11');
+    expect(v.months.first, '2026-11');
+    expect(v.spent, sumOf(v.categories, (r) => r.current));
+    expect(summaryOf(ledger, '2026-10', today)!.month, '2026-10');
+    expect(summaryOf(ledger, '2026-10', today)!.income, 5000);
+    expect(summaryOf(ledger, '1999-01', today)!.month, '2026-11'); // mês sem dados: o mais recente
+    expect(summaryOf(Ledger(txs: const [], bills: bills, accounts: const {}), null, today), isNull);
   });
 
   test('normaliza transação da Pluggy e o favorecido', () {

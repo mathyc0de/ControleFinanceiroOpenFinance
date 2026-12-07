@@ -58,7 +58,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     );
   }
 
-  List<Widget> _content(BuildContext context, LocalData data, SummaryView v) {
+  List<Widget> _content(BuildContext context, Ledger data, SummaryView v) {
     final c = context.colors;
     final cards = {for (final c in v.checks) c.accountId};
     return [
@@ -124,18 +124,16 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
             : [
                 for (final r in v.checks)
                   ListTile(
-                    leading: r.difference.abs() <= 0.015
+                    leading: r.matches
                         ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
                         : const IconTile(Icons.info_rounded, tone: Tone.warning),
                     title: Text(
                       monthLabel(r.billMonth) +
-                          (cards.length > 1
-                              ? ' · ${accountLabel(accountTypeCredit, data.accounts[r.accountId]?.name ?? '')}'
-                              : ''),
+                          (cards.length > 1 ? ' · ${data.accountLabelOf(r.accountId, accountTypeCredit)}' : ''),
                     ),
                     subtitle: Text(
                       'transações ${brl(r.transactions)}'
-                      '${r.difference.abs() <= 0.015 ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
+                      '${r.matches ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
                     ),
                     trailing: Text(brl(r.total)),
                   ),

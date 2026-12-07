@@ -3,6 +3,7 @@ library;
 
 import 'classify.dart';
 import 'dates.dart';
+import 'ledger.dart';
 import 'models.dart';
 import 'money.dart';
 
@@ -115,6 +116,9 @@ class BillCheckRow {
   /// Soma das transações atribuídas à fatura.
   final double transactions;
   final double difference;
+
+  /// Até 1 centavo de diferença (com folga para o arredondamento) confere.
+  bool get matches => difference.abs() <= 0.015;
 }
 
 /// Soma das transações por fatura × total oficial. Usa o valor bruto: os itens
@@ -142,4 +146,53 @@ List<BillCheckRow> billCheck(List<ClassifiedTx> txs, List<Bill> bills) {
         }(),
   ];
   return stableSorted(rows, (a, b) => b.billMonth.compareTo(a.billMonth));
+}
+
+/// Tudo o que a aba Resumo mostra para um mês.
+class SummaryView {
+  const SummaryView({
+    required this.month,
+    required this.months,
+    required this.categories,
+    required this.spent,
+    required this.previous,
+    required this.income,
+    required this.top,
+    required this.series,
+    required this.checks,
+  });
+
+  final String month;
+
+  /// Meses disponíveis no seletor, do mais recente para o mais antigo.
+  final List<String> months;
+  final List<CategoryRow> categories;
+
+  /// Gasto no mês e no mês anterior (soma das categorias) e entradas no mês.
+  final double spent;
+  final double previous;
+  final double income;
+  final List<CounterpartyRow> top;
+  final List<MonthPoint> series;
+  final List<BillCheckRow> checks;
+}
+
+/// Monta o Resumo de `month` (null: o mês mais recente com transações; sem nenhum
+/// mês até hoje, null).
+SummaryView? summaryOf(Ledger data, String? month, String today) {
+  final months = availableMonths(data.txs, today);
+  if (months.isEmpty) return null;
+  final m = month != null && months.contains(month) ? month : months.first;
+  final cats = byCategory(data.txs, m, today);
+  return SummaryView(
+    month: m,
+    months: months,
+    categories: cats,
+    spent: round2(sumOf(cats, (r) => r.current)),
+    previous: round2(sumOf(cats, (r) => r.previous)),
+    income: round2(sumOf(data.txs.where((t) => t.kind == TxKind.income && t.month == m), (t) => t.amount)),
+    top: topCounterparties(data.txs, m, today),
+    series: monthlySeries(data.txs, today),
+    checks: billCheck(data.txs, data.bills),
+  );
 }

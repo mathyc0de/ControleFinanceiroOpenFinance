@@ -19,11 +19,25 @@ double remainingMonthFraction(String month, String today) {
 
 int _byDateDesc(ClassifiedTx a, ClassifiedTx b) => b.dateIso.compareTo(a.dateIso);
 
-/// Itens de lista (gastos e "Não contar"), mais recentes primeiro.
-List<ClassifiedTx> _listItems(Iterable<ClassifiedTx> txs) => stableSorted(txs.where((t) => t.isListed), _byDateDesc);
+double _ignoredTotal(Iterable<ClassifiedTx> items) => round2(sumOf(items.where((t) => t.isIgnored), (t) => t.value));
 
-double _ownTotal(List<ClassifiedTx> items) => round2(sumOf(items.where((t) => !t.isIgnored), (t) => t.value));
-double _ignoredTotal(List<ClassifiedTx> items) => round2(sumOf(items.where((t) => t.isIgnored), (t) => t.value));
+/// Uma lista de itens lançados (gastos e "Não contar"), mais recentes primeiro, com os
+/// totais: os "Não contar" continuam na lista, mas fora de [total] e [count].
+class ItemGroup {
+  ItemGroup._(this.list)
+    : total = round2(sumOf(list.where((t) => !t.isIgnored), (t) => t.value)),
+      count = list.where((t) => !t.isIgnored).length,
+      ignoredTotal = _ignoredTotal(list);
+
+  /// Os itens de lista entre `txs`.
+  factory ItemGroup.of(Iterable<ClassifiedTx> txs) =>
+      ItemGroup._(stableSorted(txs.where((t) => t.isListed), _byDateDesc));
+
+  final List<ClassifiedTx> list;
+  final double total;
+  final int count;
+  final double ignoredTotal;
+}
 
 class BillView {
   const BillView({
@@ -37,9 +51,6 @@ class BillView {
     required this.total,
     required this.officialTotal,
     required this.items,
-    required this.itemsTotal,
-    required this.itemsCount,
-    required this.ignoredTotal,
     this.predicted = const [],
     this.predictedTotal = 0,
   });
@@ -65,10 +76,7 @@ class BillView {
   final double? officialTotal;
 
   /// Itens lançados, inclusive os "Não contar" (fora dos totais).
-  final List<ClassifiedTx> items;
-  final double itemsTotal;
-  final int itemsCount;
-  final double ignoredTotal;
+  final ItemGroup items;
 
   /// Recorrentes do cartão previstas nesta fatura (a real ainda não chegou).
   final List<Recurring> predicted;
@@ -101,7 +109,6 @@ BillView billView(
   final predicted = pendingCardRecurrings(txs, recurrings, cycles, billMonth, today);
   final predictedTotal = round2(sumOf(predicted, (r) => r.amount));
   final official = bills.where((b) => b.billMonth == billMonth).toList();
-  final items = _listItems(txs.where((t) => t.isCard && t.billMonth == billMonth));
   return BillView(
     billMonth: billMonth,
     closed: closed,
@@ -112,10 +119,7 @@ BillView billView(
     launched: launched,
     total: round2(launched + predictedTotal),
     officialTotal: official.isEmpty ? null : round2(sumOf(official, (b) => b.totalAmount)),
-    items: items,
-    itemsTotal: _ownTotal(items),
-    itemsCount: items.where((t) => !t.isIgnored).length,
-    ignoredTotal: _ignoredTotal(items),
+    items: ItemGroup.of(txs.where((t) => t.isCard && t.billMonth == billMonth)),
     predicted: predicted,
     predictedTotal: predictedTotal,
   );
@@ -144,43 +148,39 @@ Map<String, BillView> billViewsByCard(
 }
 
 class ForecastLine {
-  ForecastLine({required this.label, required this.amount, required this.detail, required this.estimate});
+  const ForecastLine({required this.label, required this.amount, required this.detail, required this.estimate});
 
   final String label;
   final double amount;
-  String detail;
+  final String detail;
   final bool estimate;
 }
 
 class MonthForecast {
   const MonthForecast({
     required this.month,
-    required this.isCurrentMonth,
     required this.salary,
     required this.lines,
     required this.total,
     required this.remaining,
-    required this.installmentsTotal,
-    required this.items,
-    required this.itemsTotal,
-    required this.itemsCount,
-    required this.ignoredTotal,
+    required this.cardItems,
+    required this.bankItems,
     this.predicted = const [],
   });
 
   final String month;
-  final bool isCurrentMonth;
   final double salary;
   final List<ForecastLine> lines;
   final double total;
 
   /// "Resta no mês": salário − total.
   final double remaining;
-  final double installmentsTotal;
-  final List<ClassifiedTx> items;
-  final double itemsTotal;
-  final int itemsCount;
-  final double ignoredTotal;
+
+  /// Itens da fatura que vence no mês.
+  final ItemGroup cardItems;
+
+  /// Pix e débitos da conta já feitos no mês (até hoje).
+  final ItemGroup bankItems;
 
   /// Recorrentes previstas no mês (cartão e conta) cuja cobrança real ainda não chegou.
   final List<Recurring> predicted;
@@ -198,7 +198,7 @@ String _names(List<Recurring> rs) => rs.map((r) => '${r.name} (${brl(r.amount)})
 /// 4. Recorrentes previstas (cartão e conta) cuja cobrança real ainda não chegou; as
 ///    transações que casam com recorrentes ficam fora da média de 3.
 ///
-/// `items` lista tudo o que já está lançado (1 e 2), inclusive os "Não contar".
+/// `cardItems` e `bankItems` listam o que já está lançado (1 e 2), inclusive os "Não contar".
 MonthForecast forecastMonth(
   List<ClassifiedTx> txs,
   List<Bill> bills,
@@ -214,13 +214,18 @@ MonthForecast forecastMonth(
 
   // 1. fatura do cartão que vence no mês
   final bv = billView(txs, bills, target, today, recurrings: recurrings);
+  bool bankDoneInMonth(ClassifiedTx t) => !t.isCard && t.month == target && t.localDate.compareTo(today) <= 0;
+  final bankItems = ItemGroup.of(txs.where(bankDoneInMonth));
+  final ignoredTotal = _ignoredTotal([...bv.items.list, ...bankItems.list]);
   final billNote = 'fatura que vence em ${monthLabel(target)}${bv.closed ? ' (fechada)' : ''}';
   lines
     ..add(
       ForecastLine(
         label: 'Fatura do cartão — parcelas',
         amount: bv.installmentsTotal,
-        detail: '${bv.installmentsCount} parcelas; $billNote',
+        detail:
+            '${bv.installmentsCount} parcelas; $billNote'
+            '${ignoredTotal != 0 ? '; sem os itens marcados "Não contar" (${brl(ignoredTotal)})' : ''}',
         estimate: false,
       ),
     )
@@ -244,7 +249,6 @@ MonthForecast forecastMonth(
   }
 
   // 2. gastos na conta já feitos no mês
-  bool bankDoneInMonth(ClassifiedTx t) => !t.isCard && t.month == target && t.localDate.compareTo(today) <= 0;
   final bankDone = txs.where((t) => bankDoneInMonth(t) && t.kind == TxKind.expense).toList();
   if (target.compareTo(cur) <= 0) {
     lines.add(
@@ -301,24 +305,15 @@ MonthForecast forecastMonth(
     );
   }
 
-  final items = stableSorted([...bv.items, ..._listItems(txs.where(bankDoneInMonth))], _byDateDesc);
-  final ignoredTotal = _ignoredTotal(items);
-  if (ignoredTotal != 0) {
-    lines[0].detail += '; sem os itens marcados "Não contar" (${brl(ignoredTotal)})';
-  }
   final total = round2(sumOf(lines, (l) => l.amount));
   return MonthForecast(
     month: target,
-    isCurrentMonth: target == cur,
     salary: salary,
     lines: lines,
     total: total,
     remaining: round2(salary - total),
-    installmentsTotal: bv.installmentsTotal,
-    items: items,
-    itemsTotal: _ownTotal(items),
-    itemsCount: items.where((t) => !t.isIgnored).length,
-    ignoredTotal: ignoredTotal,
+    cardItems: bv.items,
+    bankItems: bankItems,
     predicted: [...bv.predicted, ...bankPredicted],
   );
 }

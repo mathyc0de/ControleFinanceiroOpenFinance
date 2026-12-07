@@ -136,15 +136,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     final name = _name.text.trim();
     final amount = parseBrl(_amount.text);
     final match = _match.text.trim();
-    final error = name.isEmpty
-        ? 'Informe o nome.'
-        : amount == null || amount <= 0
-        ? 'Informe o valor, ex.: 39,90'
-        : _accountId == null
-        ? 'Escolha o cartão ou a conta.'
-        : foldText(match).length < 3
-        ? 'O texto de reconhecimento precisa de pelo menos 3 letras.'
-        : null;
+    final error = validateRecurring(name: name, amount: amount, accountId: _accountId, matchText: match);
     if (error != null) return setState(() => _error = error);
     await ref
         .read(markActionsProvider)
@@ -184,19 +176,9 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
   Widget build(BuildContext context) {
     final data = ref.watch(localDataProvider).value;
     final accounts = [...?data?.accounts.values]..sort((a, b) => a.type.compareTo(b.type));
-    final probe = _accountId == null
-        ? null
-        : Recurring(
-            id: 0,
-            name: '',
-            amount: 0,
-            accountId: _accountId!,
-            accountType: data?.accounts[_accountId]?.type ?? '',
-            matchText: _match.text,
-          );
-    final matches = probe == null || data == null
+    final matches = _accountId == null || data == null
         ? const <ClassifiedTx>[]
-        : data.txs.where((t) => matchesRecurring(t, probe)).toList();
+        : recurringMatches(data.txs, _accountId!, _match.text);
     final last = matches.isEmpty ? null : matches.reduce((a, b) => a.localDate.compareTo(b.localDate) >= 0 ? a : b);
     return Scaffold(
       appBar: AppBar(
@@ -247,7 +229,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             ),
           ),
           const SizedBox(height: 12),
-          if (probe != null && foldText(_match.text).length >= 3)
+          if (_accountId != null && isUsableMatchText(_match.text))
             Text(
               matches.isEmpty
                   ? 'Nenhuma transação desta conta tem esse texto ainda.'

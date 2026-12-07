@@ -13,10 +13,7 @@ BillView _bill({required bool closed, String closeDate = ''}) => BillView(
   launched: 0,
   total: 0,
   officialTotal: null,
-  items: const [],
-  itemsTotal: 0,
-  itemsCount: 0,
-  ignoredTotal: 0,
+  items: ItemGroup.of(const []),
 );
 
 void main() {

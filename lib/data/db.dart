@@ -257,7 +257,12 @@ class AppDatabase extends _$AppDatabase {
 
   // ------------------------------------------------------------ recorrentes
 
-  Future<List<RecurringRow>> allRecurrings() => (select(recurrings)..orderBy([(r) => OrderingTerm.asc(r.name)])).get();
+  /// Por nome. O tipo de cada uma (cartão ou conta) vem de `accountsById`; vazio se a
+  /// conta não existe mais.
+  Future<List<Recurring>> allRecurrings(Map<String, Account> accountsById) async => [
+    for (final r in await (select(recurrings)..orderBy([(r) => OrderingTerm.asc(r.name)])).get())
+      _recurringOf(r, accountsById[r.accountId]?.type ?? ''),
+  ];
 
   Future<int> addRecurring({
     required String name,
@@ -377,6 +382,15 @@ class AppDatabase extends _$AppDatabase {
     creditLimit: Value(a.creditLimit),
     availableCredit: Value(a.availableCredit),
     balanceDueDate: Value(a.balanceDueDate),
+  );
+
+  static Recurring _recurringOf(RecurringRow r, String accountType) => Recurring(
+    id: r.id,
+    name: r.name,
+    amount: r.amount,
+    accountId: r.accountId,
+    accountType: accountType,
+    matchText: r.matchText,
   );
 
   static Bill _billOf(BillRow r) => Bill(
