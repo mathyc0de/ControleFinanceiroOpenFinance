@@ -114,9 +114,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apagar'));
     await tester.pumpAndSettle();
+    expect(find.text('Recorrente "Assinatura" apagada.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('item-x3')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('markRecurring')), findsOneWidget);
+
+    // "Desfazer" recria a recorrente
+    Navigator.of(tester.element(find.byKey(const Key('markRecurring')))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desfazer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('item-x3')));
+    await tester.pumpAndSettle();
+    expect(find.text('Recorrente: Assinatura'), findsOneWidget);
   });
 
   testWidgets('recorrente na conta: prevista no mês, soma nos gastos e no "Resta no mês"', (tester) async {

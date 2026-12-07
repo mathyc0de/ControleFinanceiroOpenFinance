@@ -49,6 +49,12 @@ void main() {
 
     await toggle(tester, 't2'); // desmarca
     expect(textOf(tester, 'total'), 'R\$\u00a030,00');
+
+    // "Desfazer" no aviso volta a marcação
+    expect(find.text('"Mercado Exemplo" volta a contar.'), findsOneWidget);
+    await tester.tap(find.text('Desfazer'));
+    await tester.pumpAndSettle();
+    expect(textOf(tester, 'total'), 'R\$\u00a010,00');
   });
 
   testWidgets('marcar "Não contar" não volta a lista para o topo', (tester) async {

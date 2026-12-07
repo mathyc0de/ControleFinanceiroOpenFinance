@@ -70,15 +70,24 @@ class TransactionSheet extends ConsumerWidget {
                   onChanged: (v) async {
                     // a folha fecha de qualquer jeito; um erro do banco aparece na tela de baixo
                     final messenger = ScaffoldMessenger.of(context);
+                    final actions = ref.read(marksActionsProvider);
                     String? error;
                     try {
-                      await ref.read(marksActionsProvider).setIgnored(t, v);
+                      await actions.setIgnored(t, v);
                     } on Object catch (e, st) {
                       reportError('não contar', e, st);
                       error = 'Não foi possível salvar a marcação. Tente de novo.';
                     }
                     if (context.mounted) Navigator.of(context).pop();
-                    if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
+                    if (error != null) {
+                      messenger.showSnackBar(SnackBar(content: Text(error)));
+                    } else {
+                      showUndoSnackBar(
+                        messenger,
+                        v ? '"${t.description}" não conta mais nos totais.' : '"${t.description}" volta a contar.',
+                        () => actions.setIgnored(t, !v),
+                      );
+                    }
                   },
                 ),
               ],

@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../domain/domain.dart';
 import '../transactions/ledger_providers.dart';
 
 final recurringActionsProvider = Provider<RecurringActions>(RecurringActions.new);
@@ -13,8 +14,8 @@ class RecurringActions {
 
   final Ref _ref;
 
-  /// Cria (id null) ou altera uma recorrente.
-  Future<void> save({
+  /// Cria (id null) ou altera uma recorrente; devolve o id.
+  Future<int> save({
     int? id,
     required String name,
     required double amount,
@@ -23,8 +24,9 @@ class RecurringActions {
     String? sourceTxId,
   }) async {
     final db = _ref.read(databaseProvider);
+    final int saved;
     if (id == null) {
-      await db.addRecurring(
+      saved = await db.addRecurring(
         name: name,
         amount: amount,
         accountId: accountId,
@@ -33,9 +35,15 @@ class RecurringActions {
       );
     } else {
       await db.updateRecurring(id, name: name, amount: amount, accountId: accountId, matchText: matchText);
+      saved = id;
     }
     _ref.invalidate(localDataProvider);
+    return saved;
   }
+
+  /// Recria uma recorrente apagada (ou volta uma alterada ao que era).
+  Future<int> restore(Recurring r, {bool asNew = false}) =>
+      save(id: asNew ? null : r.id, name: r.name, amount: r.amount, accountId: r.accountId, matchText: r.matchText);
 
   Future<void> delete(int id) async {
     await _ref.read(databaseProvider).deleteRecurring(id);

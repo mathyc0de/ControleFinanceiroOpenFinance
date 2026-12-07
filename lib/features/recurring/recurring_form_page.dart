@@ -66,23 +66,30 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     final match = _match.text.trim();
     final error = validateRecurring(name: name, amount: amount, accountId: _accountId, matchText: match);
     if (error != null) return setState(() => _error = error);
+    final actions = ref.read(recurringActionsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final before = widget.editing;
+    final int id;
     try {
-      await ref
-          .read(recurringActionsProvider)
-          .save(
-            id: widget.editing?.id,
-            name: name,
-            amount: amount!,
-            accountId: _accountId!,
-            matchText: match,
-            sourceTxId: widget.from?.id,
-          );
+      id = await actions.save(
+        id: widget.editing?.id,
+        name: name,
+        amount: amount!,
+        accountId: _accountId!,
+        matchText: match,
+        sourceTxId: widget.from?.id,
+      );
     } on Object catch (e, st) {
       reportError('salvar recorrente', e, st);
       if (mounted) setState(() => _error = 'Não foi possível salvar. Tente de novo.');
       return;
     }
     if (mounted) Navigator.of(context).pop();
+    showUndoSnackBar(
+      messenger,
+      before == null ? 'Recorrente "$name" criada.' : 'Recorrente "$name" alterada.',
+      () async => before == null ? await actions.delete(id) : await actions.restore(before),
+    );
   }
 
   Future<void> _delete() async {
@@ -101,15 +108,19 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    final actions = ref.read(recurringActionsProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = widget.editing!;
     try {
-      await ref.read(recurringActionsProvider).delete(widget.editing!.id);
+      await actions.delete(deleted.id);
     } on Object catch (e, st) {
       reportError('apagar recorrente', e, st);
       if (mounted) setState(() => _error = 'Não foi possível apagar. Tente de novo.');
       return;
     }
     if (mounted) Navigator.of(context).pop();
+    showUndoSnackBar(messenger, 'Recorrente "${deleted.name}" apagada.', () => actions.restore(deleted, asNew: true));
   }
 
   @override

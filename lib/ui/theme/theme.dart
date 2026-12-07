@@ -199,6 +199,8 @@ ThemeData appTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: brightness == Brightness.dark ? c.bgTertiary : const Color(0xFF1C1C1E),
       contentTextStyle: AppText.subheadline.copyWith(color: const Color(0xFFFFFFFF)),
+      // o fundo do aviso é escuro nos dois temas: o destaque claro tem contraste
+      actionTextColor: AppColors.dark.accent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       elevation: 0,
     ),

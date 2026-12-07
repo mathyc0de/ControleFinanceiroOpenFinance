@@ -7,6 +7,7 @@ export 'components/badges.dart';
 export 'components/chrome.dart';
 export 'components/controls.dart';
 export 'components/dialogs.dart';
+export 'components/feedback.dart';
 export 'components/section.dart';
 export 'theme/colors.dart';
 export 'theme/theme.dart';
