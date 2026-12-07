@@ -326,19 +326,29 @@ function mergeBills(existing, fetched) {
 
 // ------------------------------------------------------------------ classificação
 
+/**
+ * Crédito no cartão que é o pagamento da fatura, não um estorno. Alguns bancos mandam
+ * "PAGAMENTO ON LINE", "Pagamento PIX" etc. com uma categoria qualquer (ex.: "Shopping");
+ * contá-lo como estorno abateria a fatura seguinte inteira.
+ */
+function isCardBillPayment(desc) {
+  return String(desc || '').replace(/^\s+/, '').toLowerCase().indexOf('pagamento') === 0;
+}
+
 function classifyTx(r) {
   var desc = r.description || '';
   var userCat = String(r.userCategory || '').trim();
   var category = userCat || r.pluggyCategory || '';
   var internal;
   var thirdParty = userCat === THIRD_PARTY_USER_CATEGORY;
+  var isCard = r.accountType === 'CREDIT';
   if (userCat) {
     internal = userCat === INTERNAL_USER_CATEGORY;  // a escolha do usuário vence
   } else {
     internal = INTERNAL_CATEGORIES.indexOf(category) >= 0 ||
-      INTERNAL_PREFIXES.some(function (p) { return desc.indexOf(p) === 0; });
+      INTERNAL_PREFIXES.some(function (p) { return desc.indexOf(p) === 0; }) ||
+      (isCard && r.amount < 0 && isCardBillPayment(desc));
   }
-  var isCard = r.accountType === 'CREDIT';
   var spend = 0;
   var kind = 'income';
   if (isCard) { spend = r.amount; kind = 'expense'; }            // compra (+) e estorno (−)
@@ -674,7 +684,7 @@ if (typeof module !== 'undefined' && module.exports) {
     counterpartyOf: counterpartyOf, normalizePluggyTx: normalizePluggyTx, normalizeBill: normalizeBill,
     bankLabel: bankLabel, itemWarnings: itemWarnings, accountWarnings: accountWarnings,
     normalizeAccount: normalizeAccount, mergeTransactions: mergeTransactions, mergeBills: mergeBills,
-    classifyTx: classifyTx, classifyAll: classifyAll, makeCycle: makeCycle,
+    isCardBillPayment: isCardBillPayment, classifyTx: classifyTx, classifyAll: classifyAll, makeCycle: makeCycle,
     cycleFromBills: cycleFromBills, cardCycles: cardCycles, billView: billView, itemKey: itemKey, remainingMonthFraction: remainingMonthFraction,
     forecastMonth: forecastMonth,
     billCheck: billCheck, byCategory: byCategory, topCounterparties: topCounterparties,

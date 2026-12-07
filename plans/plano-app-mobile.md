@@ -34,7 +34,7 @@ os passos. Para retomar, leia este arquivo e, depois, só os arquivos citados no
   **Recomendação:** implementar as duas direto no app (passos 6 e 7) e fechar as issues na planilha como
   "movidas para o app". Confirmar isso com o usuário antes.
 - **Ambiente:**
-  - Flutter e Dart 3.12 instalados; Android SDK em `~/Android/Sdk`.
+  - Flutter 3.50.1 (Dart 3.14) instalado, a mesma versão fixada no CI; Android SDK em `~/Android/Sdk`.
   - O `.env` na raiz tem as credenciais reais da Pluggy. Serve só para sondar a API localmente, com
     `.venv/bin/python -I` e scripts no scratchpad.
 
@@ -93,7 +93,7 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
 - **Não chegou:** quando a fatura fecha (cartão) ou o mês acaba (conta) sem a real, a prevista some daquele
   ciclo e continua prevista no seguinte.
 - **Sem dupla contagem nas estimativas:** transações que casam com uma recorrente ficam fora das médias
-  ("compras à vista que ainda vão entrar" no cartão e "gastos na conta — estimativa").
+  (a de "gastos na conta — estimativa"; a de compras à vista no cartão saiu do app em 05/12/2026).
 
 **Assinaturas automáticas.**
 - O app **sugere**; a pessoa confirma ou dispensa. Ao confirmar, vira recorrente com o valor da última
@@ -103,10 +103,17 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
   internas e "Não contar" ficam de fora.
 
 **Faturas dos próximos meses.**
-- Atual e próxima: como na planilha (`billView`), mais as recorrentes previstas.
+- Atual e próxima: parcelas e compras já lançadas + recorrentes previstas, **sem** a estimativa de compras
+  à vista da planilha (decisão de 05/12/2026: não é confiável; vale também para a fatura do cartão no
+  "Mês atual"). A estimativa de gastos na conta continua.
 - Depois da próxima, só o que é certo ou quase: parcelas já conhecidas + recorrentes do cartão. **Sem**
   estimativa de compras à vista.
 - Horizonte: até o mês da última parcela conhecida, no máximo 12 meses à frente.
+- **Parcelas que o banco ainda não mandou:** há banco que só envia cada parcela quando ela entra na fatura
+  (a "1/10" sozinha). O app prevê as que faltam com o valor da última conhecida, uma por fatura, só nas
+  faturas abertas, marcadas "prevista"; a real substitui a prevista quando chega. A parcela é reconhecida
+  por cartão + descrição + total + número + valor (±R$ 1), sem a data da compra (há banco que a muda
+  entre parcelas). Ficam fora do resumo e das recorrentes; "Não contar" na compra vale para elas.
 
 **Orçamento.**
 - Um limite por **categoria da Pluggy** (traduzida por `categoryPt`); sem categoria → "Outros".

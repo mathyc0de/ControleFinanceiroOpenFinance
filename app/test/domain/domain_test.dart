@@ -22,6 +22,26 @@ void main() {
     expect(t['d1']!.categoryPt, 'Supermercado');
   });
 
+  test('pagamento da fatura no cartão com categoria errada não vira estorno', () {
+    ClassifiedTx card(double amount, String desc) => classifyTx(
+      tx('x', 'CREDIT', '2026-11-09T12:00:00Z', amount, desc: desc, category: 'Shopping', billMonth: '2026-12'),
+    );
+    for (final desc in ['PAGAMENTO ON LINE', 'pagamento on line', 'Pagamento recebido']) {
+      expect(card(-300, desc).kind, TxKind.internal, reason: desc);
+      expect(card(-300, desc).spend, 0);
+    }
+    expect(card(-80, 'Loja Exemplo').spend, -80); // estorno de verdade continua
+    expect(card(120, 'Pagamento Loja').kind, TxKind.expense); // compra, não crédito
+    // na conta corrente, "Pagamento de boleto" continua sendo gasto
+    final boleto = classifyTx(
+      tx('b', 'BANK', '2026-11-09T12:00:00Z', -90, desc: 'Pagamento de boleto', category: 'Services'),
+    );
+    expect(boleto.kind, TxKind.expense);
+    // a fatura: só a compra conta
+    final txs = [card(500, 'Loja Parcelada'), card(-300, 'PAGAMENTO ON LINE')];
+    expect(billView(txs, const [], '2026-12', '2026-12-05').launched, 500);
+  });
+
   test('mês local usa o fuso de Brasília', () {
     final t = classifyTx(tx('x', 'BANK', '2026-12-01T02:00:00Z', -10));
     expect(t.month, '2026-11'); // 23h do dia 30/11 em Brasília
@@ -143,6 +163,46 @@ void main() {
     final fc = forecastMonth(txs, bills2, '2026-12', today, 0, includeBankOther: false);
     final est = fc.lines.firstWhere((l) => l.label.contains('ainda vão entrar'));
     expect(est.amount, approx(900 * 11 / 30 + (600 / 3) * 15 / 30));
+  });
+
+  test('fatura por cartão: cada um com o próprio ciclo; a soma bate com o total', () {
+    final txs = [
+      ...fixture(),
+      classifyTx(
+        tx(
+          'k1',
+          'CREDIT',
+          '2026-10-20T12:00:00Z',
+          600,
+          accountId: 'card2',
+          paymentType: 'SINGLE',
+          billMonth: '2026-11',
+        ),
+      ),
+      classifyTx(
+        tx('k2', 'CREDIT', '2026-11-18T12:00:00Z', 80, accountId: 'card2', paymentType: 'SINGLE', billMonth: '2026-12'),
+      ),
+    ];
+    final bills2 = [
+      ...bills,
+      const Bill(id: 'c2', accountId: 'card2', dueDate: '2026-11-15', closingDate: '2026-11-05', totalAmount: 600),
+    ];
+    for (final month in ['2026-11', '2026-12', '2027-01']) {
+      final all = billView(txs, bills2, month, today);
+      final byCard = billViewsByCard(txs, bills2, month, today);
+      expect(byCard.keys, ['card', 'card2']);
+      expect(sumOf(byCard.values, (b) => b.total), approx(all.total), reason: month);
+      expect(sumOf(byCard.values, (b) => b.estimate), approx(all.estimate), reason: month);
+      expect(byCard.values.expand((b) => b.items).map((t) => t.id).toSet(), all.items.map((t) => t.id).toSet());
+    }
+    final dec = billViewsByCard(txs, bills2, '2026-12', today);
+    expect(dec['card2']!.launched, 80);
+    expect(dec['card2']!.items.single.id, 'k2');
+    expect(dec['card2']!.estimate, approx((600 / 3) * 15 / 30)); // card2 fecha dia 5
+    expect(dec['card']!.items.map((t) => t.id), isNot(contains('k2')));
+    // fatura de nov: a do card2 tem total oficial; a do card também
+    final nov = billViewsByCard(txs, bills2, '2026-11', today);
+    expect([nov['card']!.officialTotal, nov['card2']!.officialTotal], [1000, 600]);
   });
 
   test('chave da compra parcelada agrupa as parcelas', () {
@@ -398,6 +458,17 @@ void main() {
     expect(brl(1234.5), r'R$ 1.234,50');
     expect(brl(-0.5), r'-R$ 0,50');
     expect(brl(1234567), r'R$ 1.234.567,00');
+    expect(parseBrl('5000'), 5000);
+    expect(parseBrl('5.000'), 5000);
+    expect(parseBrl('1.234.567'), 1234567);
+    expect(parseBrl('5.000,50'), 5000.5);
+    expect(parseBrl('5000,5'), 5000.5);
+    expect(parseBrl('5000.50'), 5000.5);
+    expect(parseBrl(r'R$ 5.000,00'), 5000);
+    expect(parseBrl('1.5'), 1.5);
+    for (final bad in ['', 'abc', '-10', '5,000,00', '5.00.0']) {
+      expect(parseBrl(bad), isNull, reason: bad);
+    }
     expect(round2(1.005), 1.01);
     expect(round2(-1.005), -1.01);
     expect(monthAdd('2026-12', 1), '2027-01');

@@ -5,6 +5,7 @@ import '../data/connection_check.dart';
 import '../data/credentials.dart';
 import '../data/pluggy_client.dart';
 import '../providers.dart';
+import 'design.dart';
 import 'guide.dart';
 
 /// Configuração da Pluggy: credenciais, "Testar conexão" e guia.
@@ -98,16 +99,16 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Configurar Pluggy')),
       body: saved.isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: Spinner())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                const Card(child: CredentialsGuide()),
-                const SizedBox(height: 16),
+                const Section(children: [CredentialsGuide()]),
+                const SizedBox(height: 12),
                 TextField(
                   key: const Key('clientId'),
                   controller: _clientId,
-                  decoration: const InputDecoration(labelText: 'Client ID', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Client ID'),
                   autocorrect: false,
                 ),
                 const SizedBox(height: 12),
@@ -120,7 +121,6 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                   decoration: InputDecoration(
                     labelText: 'Client Secret',
                     helperText: hasSecret ? 'Já salvo. Deixe em branco para manter.' : null,
-                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -130,18 +130,15 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                   minLines: 2,
                   maxLines: 6,
                   autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Item IDs (um por banco, um por linha)',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Item IDs (um por banco, um por linha)'),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _busy ? null : _test,
-                        icon: const Icon(Icons.wifi_tethering),
+                        icon: const Icon(Icons.wifi_tethering_rounded),
                         label: const Text('Testar conexão'),
                       ),
                     ),
@@ -149,53 +146,93 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _busy ? null : _save,
-                        icon: const Icon(Icons.save),
+                        icon: const Icon(Icons.check_rounded),
                         label: const Text('Salvar'),
                       ),
                     ),
                   ],
                 ),
-                if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
+                if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: Spinner()),
                 if (_error != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+                    child: Text(_error!, style: AppText.subheadline.copyWith(color: context.colors.negative)),
                   ),
-                if (_checks != null) ...[const SizedBox(height: 16), for (final c in _checks!) _ItemCheckCard(c)],
+                if (_checks != null) Section(header: 'Conexão', children: [for (final c in _checks!) _ItemCheckRow(c)]),
+                if (saved.value != null) const Section(header: 'Segurança', children: [LockSwitch()]),
               ],
             ),
     );
   }
 }
 
-class _ItemCheckCard extends StatelessWidget {
-  const _ItemCheckCard(this.check);
+class _ItemCheckRow extends StatelessWidget {
+  const _ItemCheckRow(this.check);
 
   final ItemCheck check;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final c = context.colors;
     final ok = check.ok && check.warnings.isEmpty;
     final updated = check.lastUpdatedAt.length >= 10 ? check.lastUpdatedAt.substring(0, 10) : '';
-    return Card(
-      child: ListTile(
-        leading: Icon(
-          ok ? Icons.check_circle : (check.ok ? Icons.warning_amber : Icons.error),
-          color: ok ? Colors.green : (check.ok ? Colors.orange : scheme.error),
-        ),
-        title: Text(check.label),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (check.ok) Text('Status: ${check.status}${updated.isNotEmpty ? ' · atualizado em $updated' : ''}'),
-            if (check.accounts.isNotEmpty) Text(check.accounts.join('\n')),
-            for (final w in check.warnings) Text('⚠ $w', style: const TextStyle(color: Colors.orange)),
-            if (check.error.isNotEmpty) Text(check.error, style: TextStyle(color: scheme.error)),
-          ],
-        ),
-        isThreeLine: true,
+    return ListTile(
+      leading: ok
+          ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
+          : check.ok
+          ? const IconTile(Icons.warning_rounded, tone: Tone.warning)
+          : const IconTile(Icons.error_rounded, tone: Tone.negative),
+      title: Text(check.label),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (check.ok) Text('Status: ${check.status}${updated.isNotEmpty ? ' · atualizado em $updated' : ''}'),
+          if (check.accounts.isNotEmpty) Text(check.accounts.join('\n')),
+          for (final w in check.warnings) Text(w, style: TextStyle(color: c.warning)),
+          if (check.error.isNotEmpty) Text(check.error, style: TextStyle(color: c.negative)),
+        ],
       ),
+    );
+  }
+}
+
+/// Liga/desliga o bloqueio com biometria/PIN do aparelho.
+class LockSwitch extends ConsumerStatefulWidget {
+  const LockSwitch({super.key});
+
+  @override
+  ConsumerState<LockSwitch> createState() => _LockSwitchState();
+}
+
+class _LockSwitchState extends ConsumerState<LockSwitch> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _toggle(bool on) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await ref.read(lockEnabledProvider.notifier).set(on);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(lockEnabledProvider).value ?? false;
+    return ToggleRow(
+      key: const Key('lockSwitch'),
+      icon: Icons.lock_rounded,
+      title: 'Bloquear o app',
+      subtitle: _error ?? 'Pede a biometria ou o PIN do aparelho ao abrir e ao voltar para o app.',
+      error: _error != null,
+      value: on,
+      onChanged: _busy ? null : _toggle,
     );
   }
 }

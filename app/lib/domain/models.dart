@@ -4,6 +4,9 @@ library;
 const String accountTypeBank = 'BANK';
 const String accountTypeCredit = 'CREDIT';
 
+/// Status das parcelas previstas pelo app (nunca vem da Pluggy nem vai para o banco local).
+const String txStatusProjected = 'PROJECTED';
+
 /// Transação normalizada. `amount` está na moeda da conta: na conta corrente o débito
 /// é negativo; no cartão, a compra é positiva e o estorno, negativo.
 class Tx {
@@ -45,6 +48,9 @@ class Tx {
 
   bool get isCard => accountType == accountTypeCredit;
   bool get isPending => status == 'PENDING';
+
+  /// Parcela futura prevista pelo app (ver `projectedInstallments`).
+  bool get isProjected => status == txStatusProjected;
   bool get isInstallment => paymentType == 'INSTALLMENT';
 
   Tx copyWith({double? amount, String? status, String? purchaseDate, String? description, String? dateIso}) => Tx(

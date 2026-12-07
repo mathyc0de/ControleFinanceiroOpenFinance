@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'design.dart';
+
 /// Passo a passo para obter as credenciais (adaptado do guia da planilha).
 class CredentialsGuide extends StatelessWidget {
   const CredentialsGuide({super.key});
@@ -32,15 +34,15 @@ class CredentialsGuide extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ExpansionTile(
-      leading: const Icon(Icons.help_outline),
+      leading: const IconTile(Icons.help_rounded, tone: Tone.blue),
       title: const Text('Como obter as credenciais'),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (title, body) in steps) ...[
-          Text(title, style: theme.textTheme.titleSmall),
+          Text(title, style: AppText.headline.copyWith(color: context.colors.label)),
           const SizedBox(height: 4),
-          SelectableText(body),
+          SelectableText(body, style: AppText.subheadline.copyWith(color: context.colors.labelSecondary)),
           const SizedBox(height: 12),
         ],
         Text('O Meu Pluggy atualiza os dados dos bancos cerca de 1 vez por dia.', style: theme.textTheme.bodySmall),
