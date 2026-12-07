@@ -142,17 +142,23 @@ class SyncService {
         }
       }
 
-      final status = errors.isEmpty
+      var status = errors.isEmpty
           ? SyncStatus.ok
           : accounts.isNotEmpty
           ? SyncStatus.partial
           : SyncStatus.error;
       if (accounts.isNotEmpty) {
-        await db.replaceSyncedData(
-          accounts: accounts,
-          transactions: mergeTransactions(await db.allTransactions(), fetched, synced),
-          bills: mergeBills(await db.allBills(), bills),
-        );
+        // um dado inesperado na gravação não pode escapar sem log: a execução vira erro
+        try {
+          await db.replaceSyncedData(
+            accounts: accounts,
+            transactions: mergeTransactions(await db.allTransactions(), fetched, synced),
+            bills: mergeBills(await db.allBills(), bills),
+          );
+        } catch (e) {
+          errors.add('Não foi possível gravar os dados no aparelho: $e');
+          status = SyncStatus.error;
+        }
       }
       return await _finish(started, status, errors, txCount, accounts.length, items);
     } finally {

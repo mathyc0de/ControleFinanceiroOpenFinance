@@ -147,13 +147,17 @@ class SyncController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Sincroniza com as credenciais salvas (sem credenciais: não faz nada).
+  /// Sincroniza com as credenciais salvas (sem credenciais: não faz nada). Quem chama
+  /// (abrir o app, puxar para atualizar) não trata erros: uma falha inesperada (ex.: ao
+  /// gravar o log) devolve null, e a tela continua com o último sync do log.
   Future<SyncResult?> sync() async {
     final creds = await ref.read(credentialsProvider.future);
     if (creds == null) return null;
     state = true;
     try {
       return await ref.read(syncServiceProvider).run(creds);
+    } catch (_) {
+      return null;
     } finally {
       ref.invalidate(lastSyncProvider);
       ref.invalidate(syncLogsProvider);

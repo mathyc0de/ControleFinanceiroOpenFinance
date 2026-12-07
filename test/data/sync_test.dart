@@ -291,6 +291,35 @@ void main() {
     expect((await db.counts()).accounts, 3);
   });
 
+  test('id repetido na resposta da Pluggy não derruba o sync: fica uma linha e vai para o log', () async {
+    fake.txs['contaA'] = [tx('a1', '2026-12-01', -30), tx('a1', '2026-12-01', -31)];
+    final r = await sync.run(creds);
+
+    expect(r.status, SyncStatus.ok);
+    expect([for (final t in await db.allTransactions()) '${t.id}:${t.amount}'], ['a1:-31.0']); // a última vence
+    expect((await db.lastSyncLog())!.status, 'ok');
+  });
+
+  test('erro ao gravar no aparelho vira execução com erro no log, sem lançar', () async {
+    final failing = _FailingWriteDb();
+    addTearDown(failing.close);
+    final s = SyncService(
+      failing,
+      (c) => PluggyClient(
+        clientId: c.clientId,
+        clientSecret: c.clientSecret,
+        httpClient: fake.client,
+        sleep: (_) async {},
+      ),
+      now: () => DateTime.utc(2026, 12, 4, 15),
+    );
+    final r = await s.run(creds);
+
+    expect(r.status, SyncStatus.error);
+    expect(r.errors.single, contains('Não foi possível gravar os dados no aparelho'));
+    expect((await failing.lastSyncLog())!.status, 'error');
+  });
+
   test('chamadas simultâneas usam a mesma execução', () async {
     final results = await Future.wait([sync.run(creds), sync.run(creds)]);
     expect(identical(results[0], results[1]), isTrue);
@@ -314,4 +343,16 @@ void main() {
     expect(logs, hasLength(syncLogKeep));
     expect([logs.first.transactions, logs.last.transactions], [syncLogKeep + 4, 5]);
   });
+}
+
+/// Banco que falha ao gravar o resultado do sync (ex.: disco cheio).
+class _FailingWriteDb extends AppDatabase {
+  _FailingWriteDb() : super(NativeDatabase.memory());
+
+  @override
+  Future<void> replaceSyncedData({
+    required List<Account> accounts,
+    required List<Tx> transactions,
+    required List<Bill> bills,
+  }) async => throw StateError('disco cheio');
 }

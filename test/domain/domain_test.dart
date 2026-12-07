@@ -443,6 +443,13 @@ void main() {
     expect(merged.firstWhere((t) => t.id == 'a').amount, 9);
   });
 
+  test('mescla: id repetido no que veio fica uma vez só, com a última ocorrência', () {
+    Tx r(String id, double amount) =>
+        Tx(id: id, accountId: 'x', accountType: 'BANK', dateIso: '2026-11-01', amount: amount);
+    final merged = mergeTransactions([r('a', 1)], [r('a', 2), r('b', 5), r('a', 3)], {'x'});
+    expect([for (final t in merged) '${t.id}:${t.amount}'], ['a:3.0', 'b:5.0']);
+  });
+
   test('mescla faturas por id', () {
     const b1 = Bill(id: '1', accountId: 'c', dueDate: '2026-10-08', closingDate: '2026-10-01', totalAmount: 1);
     const b2 = Bill(id: '2', accountId: 'c', dueDate: '2026-11-08', closingDate: '2026-11-01', totalAmount: 2);

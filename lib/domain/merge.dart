@@ -5,6 +5,8 @@ import 'models.dart';
 import 'money.dart';
 
 /// - o que veio agora substitui a versão guardada (valor e status podem mudar);
+/// - um id repetido no que veio (páginas do cursor que se sobrepõem) fica uma vez só,
+///   com a última ocorrência;
 /// - mantém o histórico antigo que a Pluggy não devolve mais;
 /// - remove pendentes que sumiram da origem (canceladas/substituídas), mas só das
 ///   contas que sincronizaram agora (se um banco falhou, nada dele é apagado).
@@ -12,9 +14,10 @@ import 'money.dart';
 /// As marcações do usuário ficam em outra tabela, chaveadas por `itemKey`/id, e por
 /// isso não passam por aqui.
 List<Tx> mergeTransactions(List<Tx> existing, List<Tx> fetched, Set<String> syncedAccountIds) {
-  final seen = {for (final r in fetched) r.id};
+  final byId = <String, Tx>{for (final r in fetched) r.id: r};
+  final seen = byId.keys.toSet();
   final out = [
-    ...fetched,
+    ...byId.values,
     for (final r in existing)
       if (!seen.contains(r.id) && !(syncedAccountIds.contains(r.accountId) && r.isPending)) r,
   ];
