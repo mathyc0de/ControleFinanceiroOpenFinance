@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:controle_financeiro/data/pluggy_client.dart';
+import 'package:controle_financeiro/demo/pluggy_fixtures.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -9,8 +10,7 @@ const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const itemB = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 /// Resposta JSON (UTF-8) com o status dado.
-http.Response json(Object body, [int status = 200]) =>
-    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
+http.Response json(Object body, [int status = 200]) => jsonResponse(body, status);
 
 typedef Route = http.Response Function(http.Request req);
 

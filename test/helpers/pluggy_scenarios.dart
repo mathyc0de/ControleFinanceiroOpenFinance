@@ -1,6 +1,7 @@
 // Bancos simulados para os testes de tela (dados sintéticos).
 import 'dart:convert';
 
+import 'package:controle_financeiro/demo/pluggy_fixtures.dart';
 import 'package:http/testing.dart';
 
 import 'pluggy_fake.dart';
@@ -30,27 +31,6 @@ final fakeHttp = MockClient((req) async {
   }
   return json({'message': 'not found'}, 404);
 });
-
-Map<String, Object?> cardTx(String id, String date, num amount, String bill, {int? inst, int? total, String? pd}) => {
-  'id': id,
-  'date': '${date}T15:00:00.000Z',
-  'description': inst == null ? 'Compra $id' : 'Notebook $inst/$total',
-  'amount': amount,
-  'creditCardMetadata': {
-    'paymentType': inst == null ? 'SINGLE' : 'INSTALLMENT',
-    'billForecastDate': bill,
-    'installmentNumber': ?inst,
-    'totalInstallments': ?total,
-    'purchaseDate': ?pd,
-  },
-};
-
-Map<String, Object?> bill(String id, String due, String closing, num total) => {
-  'id': id,
-  'dueDate': '${due}T00:00:00.000Z',
-  'billClosingDate': '${closing}T00:00:00.000Z',
-  'totalAmount': total,
-};
 
 /// Dois cartões: c1 fecha dia 1 e vence dia 8; c2 fecha dia 28 e vence dia 5.
 final cardsHttp = MockClient((req) async {

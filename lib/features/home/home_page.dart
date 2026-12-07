@@ -107,11 +107,13 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
                       child: const Center(child: Spinner()),
                     )
                   : null,
-              title: AnimatedOpacity(
-                opacity: scrolled ? 1 : 0,
-                duration: const Duration(milliseconds: 150),
-                child: Text(HomePage.titles[_tab]),
-              ),
+              title: scrolled || !ref.watch(demoModeProvider)
+                  ? AnimatedOpacity(
+                      opacity: scrolled ? 1 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Text(HomePage.titles[_tab]),
+                    )
+                  : const Pill('Demonstração', key: Key('demoBadge')),
               actions: [
                 AppBarAction(
                   tooltip: SettingsPage.title,

@@ -32,6 +32,9 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 /// Biometria/PIN do aparelho (os testes trocam por uma versão simulada).
 final deviceAuthProvider = Provider<DeviceAuth>((ref) => LocalDeviceAuth());
 
+/// Modo demonstração (`--dart-define=DEMO=true`): mostra o selo "Demonstração".
+final demoModeProvider = Provider<bool>((ref) => false);
+
 /// Relógio do app (os testes fixam a data).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
