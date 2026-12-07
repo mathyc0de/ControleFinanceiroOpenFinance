@@ -11,52 +11,77 @@ import 'classify.dart';
 import 'cycles.dart';
 import 'dates.dart';
 import 'models.dart';
+import 'money.dart';
 
 /// As parcelas previstas que faltam nas compras parceladas de `txs` (sem incluí-las).
 ///
-/// A parcela de uma compra é reconhecida por cartão + descrição (sem o "n/N") + total de
-/// parcelas + número + valor (diferença menor que R$ 1, por causa dos centavos da
-/// primeira). Não usa a data da compra: há banco que a muda entre as parcelas.
+/// Cada compra é reconhecida pelas parcelas que já vieram: cartão + descrição (sem o
+/// "n/N") + total de parcelas + fatura da 1ª parcela (a fatura da parcela n menos n − 1
+/// meses), ou seja, a parcela n só é desta compra se estiver na fatura esperada. Não usa
+/// a data da compra (há banco que a muda entre as parcelas) nem exige o mesmo valor (a
+/// 1ª parcela pode vir com centavos ou juros a mais). Duas compras iguais na mesma
+/// fatura são separadas pelo valor mais próximo. Só a parcela de maior número de cada
+/// compra projeta as seguintes.
 List<ClassifiedTx> projectedInstallments(List<ClassifiedTx> txs, List<Bill> bills, String today) {
-  final parcels = [
-    for (final t in txs)
-      if (t.isCard &&
-          t.isListed &&
-          t.isInstallment &&
-          t.amount > 0 &&
-          t.billMonth.isNotEmpty &&
-          !t.tx.isProjected &&
-          t.tx.installmentNumber != null &&
-          t.tx.totalInstallments != null &&
-          t.tx.installmentNumber! < t.tx.totalInstallments!)
-        t,
-  ];
-  if (parcels.isEmpty) return const [];
-  final real = <String, List<double>>{};
+  final groups = <String, List<ClassifiedTx>>{};
   for (final t in txs) {
     final n = t.tx.installmentNumber;
-    if (t.isCard && t.isInstallment && n != null && !t.tx.isProjected) (real[_parcelKey(t, n)] ??= []).add(t.amount);
+    final total = t.tx.totalInstallments;
+    if (!t.isCard ||
+        !t.isInstallment ||
+        t.tx.isProjected ||
+        n == null ||
+        total == null ||
+        n < 1 ||
+        n > total ||
+        t.billMonth.isEmpty ||
+        t.amount <= 0) {
+      continue;
+    }
+    final firstBill = monthAdd(t.billMonth, -(n - 1));
+    (groups[[t.accountId, baseDescription(t.description).toLowerCase(), total, firstBill].join('|')] ??= []).add(t);
   }
-  bool arrived(ClassifiedTx s, int n) => (real[_parcelKey(s, n)] ?? const []).any((a) => (a - s.amount).abs() < 1);
+  if (groups.isEmpty) return const [];
 
   final cycles = cardCycles(txs, bills);
   final out = <ClassifiedTx>[];
-  for (final s in parcels) {
-    final last = s.tx.installmentNumber!;
-    if (arrived(s, last + 1)) continue; // não é a última que veio desta compra
-    final open = cycles[s.accountId]?.openBillMonth(today);
-    if (open == null) continue;
-    for (var n = last + 1; n <= s.tx.totalInstallments!; n++) {
-      final billMonth = monthAdd(s.billMonth, n - last);
-      if (billMonth.compareTo(open) < 0 || arrived(s, n)) continue; // fatura fechada: vale o que veio
-      out.add(_projected(s, n, n - last, billMonth));
+  for (final group in groups.values) {
+    for (final purchase in _purchases(group)) {
+      final s = purchase.last; // a parcela de maior número que já veio
+      final last = s.tx.installmentNumber!;
+      final total = s.tx.totalInstallments!;
+      if (!s.isListed || last >= total) continue;
+      final open = cycles[s.accountId]?.openBillMonth(today);
+      if (open == null) continue;
+      for (var n = last + 1; n <= total; n++) {
+        final billMonth = monthAdd(s.billMonth, n - last);
+        if (billMonth.compareTo(open) < 0) continue; // fatura fechada: vale o que veio
+        out.add(_projected(s, n, n - last, billMonth));
+      }
     }
   }
   return out;
 }
 
-String _parcelKey(ClassifiedTx t, int n) =>
-    [t.accountId, baseDescription(t.description).toLowerCase(), t.tx.totalInstallments, n].join('|');
+/// Separa as parcelas de um grupo (mesmo cartão, descrição, total e fatura da 1ª
+/// parcela) em compras: cada parcela continua a compra de número menor com o valor
+/// mais próximo; se não houver, começa outra (duas compras iguais no mesmo ciclo).
+List<List<ClassifiedTx>> _purchases(List<ClassifiedTx> parcels) {
+  final purchases = <List<ClassifiedTx>>[];
+  for (final p in stableSorted(parcels, (a, b) => a.tx.installmentNumber!.compareTo(b.tx.installmentNumber!))) {
+    List<ClassifiedTx>? best;
+    for (final c in purchases) {
+      if (c.last.tx.installmentNumber! >= p.tx.installmentNumber!) continue;
+      if (best == null || (c.last.amount - p.amount).abs() < (best.last.amount - p.amount).abs()) best = c;
+    }
+    if (best == null) {
+      purchases.add([p]);
+    } else {
+      best.add(p);
+    }
+  }
+  return purchases;
+}
 
 ClassifiedTx _projected(ClassifiedTx s, int n, int shift, String billMonth) {
   final t = s.tx;

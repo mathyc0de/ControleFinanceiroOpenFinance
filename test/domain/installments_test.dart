@@ -117,4 +117,41 @@ void main() {
       [('prevista:b1:2', '2027-01'), ('prevista:b1:3', '2027-02'), ('prevista:b1:4', '2027-03')],
     );
   });
+
+  test('duas compras iguais em faturas diferentes: a 2/4 de uma não esconde as parcelas da outra', () {
+    // hoje 20/11, fatura aberta: dez. A 1/4 (nov), A 2/4 (dez) e B 1/4 (dez), todas de R\$ 100
+    final txs = [
+      parcel('a1', 1, 4, '2026-11', pd: '2026-10-05T12:00:00Z'),
+      parcel('a2', 2, 4, '2026-12', pd: '2026-10-05T12:00:00Z'),
+      parcel('b1', 1, 4, '2026-12', pd: '2026-11-05T12:00:00Z'),
+    ];
+    final p = projectedInstallments(txs, bills, today);
+    expect({for (final t in p) (t.id, t.billMonth)}, {
+      ('prevista:a2:3', '2027-01'),
+      ('prevista:a2:4', '2027-02'),
+      ('prevista:b1:2', '2027-01'),
+      ('prevista:b1:3', '2027-02'),
+      ('prevista:b1:4', '2027-03'),
+    });
+  });
+
+  test('1ª parcela com juros (diferença ≥ R\$ 1): não duplica a parcela que já veio', () {
+    final txs = [parcel('a1', 1, 3, '2026-12', amount: 101.50), parcel('a2', 2, 3, '2027-01', amount: 100)];
+    final p = projectedInstallments(txs, bills, today);
+    expect([for (final t in p) (t.id, t.billMonth, t.amount)], [('prevista:a2:3', '2027-02', 100.0)]);
+  });
+
+  test('duas compras iguais no mesmo ciclo, só uma mandou a 2ª: a outra continua prevista', () {
+    final txs = [
+      parcel('a1', 1, 3, '2026-12'),
+      parcel('b1', 1, 3, '2026-12', amount: 40),
+      parcel('a2', 2, 3, '2027-01'),
+    ];
+    final p = projectedInstallments(txs, bills, today);
+    expect({for (final t in p) (t.id, t.billMonth)}, {
+      ('prevista:a2:3', '2027-02'),
+      ('prevista:b1:2', '2027-01'),
+      ('prevista:b1:3', '2027-02'),
+    });
+  });
 }
