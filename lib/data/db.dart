@@ -1,7 +1,7 @@
 /// Banco local (drift/SQLite). Guarda só no aparelho o que veio da Pluggy e o que o
 /// usuário marcou.
 ///
-/// As marcações do usuário, as recorrentes e os orçamentos ficam em tabelas à parte,
+/// As marcações do usuário e as recorrentes ficam em tabelas à parte,
 /// chaveadas por `itemKey`/id, e não nas linhas de transação: o sync troca as
 /// transações e nunca encosta nelas.
 library;
@@ -95,21 +95,6 @@ class Recurrings extends Table {
   DateTimeColumn get createdAt => dateTime()();
 }
 
-/// Limite de orçamento por categoria. Cada alteração é uma linha nova, com o mês a
-/// partir do qual vale; os meses anteriores continuam com o limite antigo.
-@DataClassName('BudgetLimitRow')
-class BudgetLimits extends Table {
-  IntColumn get id => integer().autoIncrement()();
-
-  /// Categoria em português (`categoryPt`); sem categoria → "Outros".
-  TextColumn get category => text()();
-  RealColumn get amount => real()();
-
-  /// 'YYYY-MM'.
-  TextColumn get effectiveMonth => text()();
-  DateTimeColumn get createdAt => dateTime()();
-}
-
 @DataClassName('SyncLogRow')
 class SyncLog extends Table {
   @override
@@ -159,21 +144,24 @@ class LocalCounts {
   final int bills;
 }
 
-@DriftDatabase(tables: [Transactions, Accounts, Bills, UserMarks, Recurrings, BudgetLimits, SyncLog, Settings])
+@DriftDatabase(tables: [Transactions, Accounts, Bills, UserMarks, Recurrings, SyncLog, Settings])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// v2: tabela de preferências (salário).
   /// v3: chave nova do "Não contar" nas compras parceladas (`purchaseKey`); o schema
   /// não muda, só as marcações antigas são convertidas (`_migrateMarkKeysV3`).
+  /// v4: sai a tabela de orçamentos (`budget_limits`), que nunca foi usada.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(settings);
       if (from < 3) await _migrateMarkKeysV3();
+      // pelo nome: a classe da tabela não existe mais
+      if (from < 4) await m.deleteTable('budget_limits');
     },
   );
 
@@ -244,7 +232,7 @@ class AppDatabase extends _$AppDatabase {
   /// Grava o resultado de um sync numa transação só: as contas são mescladas por id,
   /// e as transações e faturas (já mescladas por `mergeTransactions`/`mergeBills`)
   /// substituem as guardadas. `removedAccountIds` são contas de bancos que saíram da
-  /// configuração: são apagadas. Marcações, recorrentes e orçamentos não mudam.
+  /// configuração: são apagadas. Marcações e recorrentes não mudam.
   Future<void> replaceSyncedData({
     required List<Account> accounts,
     required List<Tx> transactions,

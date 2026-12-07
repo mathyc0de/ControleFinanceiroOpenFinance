@@ -326,7 +326,7 @@ class IgnoreSheet extends ConsumerWidget {
             ),
             Section(
               footer:
-                  'Tira dos gastos do mês, das faturas, do resumo e do orçamento; continua na lista, riscado. '
+                  'Tira dos gastos do mês, das faturas e do resumo; continua na lista, riscado. '
                   '$scope',
               children: [
                 ToggleRow(

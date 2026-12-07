@@ -96,4 +96,30 @@ void main() {
     // a 3/10 (data da compra mudada) e a 2/10 da compra sem data, que antes ficavam de fora, agora contam como marcadas
     expect(ignored, {'p2', 'p3', 's1', 's2', 'pix'});
   });
+
+  test('migração v3 → v4 apaga a tabela de orçamentos e mantém os dados', () async {
+    final dir = await Directory.systemTemp.createTemp('db_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/app.sqlite');
+
+    // monta um banco v3: o schema atual mais budget_limits e com user_version = 3
+    final v3 = AppDatabase(NativeDatabase(file));
+    await v3.setIgnored('id:compra', true);
+    await v3.setSalary(3000);
+    await v3.customStatement(
+      'CREATE TABLE budget_limits (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, '
+      'amount REAL NOT NULL, effective_month TEXT NOT NULL, created_at INTEGER NOT NULL)',
+    );
+    await v3.customStatement('PRAGMA user_version = 3');
+    await v3.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(await db.ignoredKeys(), {'id:compra'});
+    expect(await db.salary(), 3000);
+    final tables = await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get();
+    expect([for (final t in tables) t.read<String>('name')], isNot(contains('budget_limits')));
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 4);
+  });
 }

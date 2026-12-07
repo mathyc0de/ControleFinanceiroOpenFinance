@@ -187,23 +187,11 @@ void main() {
             createdAt: DateTime(2026),
           ),
         );
-    await db
-        .into(db.budgetLimits)
-        .insert(
-          BudgetLimitsCompanion.insert(
-            category: 'Mercado',
-            amount: 800,
-            effectiveMonth: '2026-12',
-            createdAt: DateTime(2026),
-          ),
-        );
-
     fake.txs['contaA'] = [tx('a1', '2026-12-01', -31)];
     await sync.run(creds);
 
     expect(await db.ignoredKeys(), {'a1', 'compra-parcelada'});
     expect(await db.select(db.recurrings).get(), hasLength(1));
-    expect(await db.select(db.budgetLimits).get(), hasLength(1));
     await db.setIgnored('a1', false);
     expect(await db.ignoredKeys(), {'compra-parcelada'});
   });
