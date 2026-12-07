@@ -66,6 +66,40 @@ void main() {
     );
   });
 
+  test('429/5xx no /auth é instabilidade: tenta de novo, não é "credencial recusada"', () async {
+    var calls = 0;
+    final waits = <Duration>[];
+    PluggyClient flaky(int Function(int call) status) => PluggyClient(
+      clientId: 'id',
+      clientSecret: 's',
+      sleep: (d) async => waits.add(d),
+      httpClient: MockClient((req) async {
+        final code = status(++calls);
+        return code == 200 ? json({'apiKey': 'k'}) : json({'message': 'busy'}, code);
+      }),
+    );
+    expect(await flaky((n) => n == 1 ? 503 : (n == 2 ? 429 : 200)).authenticate(), 'k');
+    expect([calls, waits.length], [3, 2]);
+
+    calls = 0;
+    await expectLater(
+      flaky((_) => 503).authenticate(),
+      throwsA(
+        isA<PluggyException>()
+            .having((e) => e.isAuth, 'isAuth', isFalse)
+            .having((e) => e.message, 'message', isNot(contains('credenciais'))),
+      ),
+    );
+    expect(calls, 4);
+
+    calls = 0;
+    await expectLater(
+      flaky((_) => 401).authenticate(),
+      throwsA(isA<PluggyException>().having((e) => e.isAuth, 'isAuth', isTrue)),
+    );
+    expect(calls, 1); // credencial recusada: sem nova tentativa
+  });
+
   test('apiKey vencida (401): autentica de novo uma vez e repete', () async {
     final fake = FakePluggy({
       'GET /items/$itemA': (req) =>

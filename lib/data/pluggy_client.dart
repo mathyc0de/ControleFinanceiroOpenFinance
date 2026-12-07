@@ -63,30 +63,52 @@ class PluggyClient {
 
   void close() => _http.close();
 
+  /// Pede a `apiKey`. Instabilidade (429, 5xx, falha de rede) tem a mesma política de
+  /// nova tentativa do `get`; só 400/401/403 dizem que a credencial foi recusada.
   Future<String> authenticate() async {
-    final http.Response resp;
-    try {
-      resp = await _http
-          .post(
-            Uri.parse('$baseUrl/auth'),
-            headers: {'content-type': 'application/json'},
-            body: jsonEncode({'clientId': clientId, 'clientSecret': clientSecret}),
-          )
-          .timeout(timeout);
-    } on Exception {
-      throw PluggyException('Sem conexão com a Pluggy. Confira a internet e tente de novo.');
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      final last = attempt == maxAttempts - 1;
+      final http.Response resp;
+      try {
+        resp = await _http
+            .post(
+              Uri.parse('$baseUrl/auth'),
+              headers: {'content-type': 'application/json'},
+              body: jsonEncode({'clientId': clientId, 'clientSecret': clientSecret}),
+            )
+            .timeout(timeout);
+      } on Exception {
+        if (last) throw PluggyException('Sem conexão com a Pluggy. Confira a internet e tente de novo.');
+        await _sleep(_backoff(attempt));
+        continue;
+      }
+      final code = resp.statusCode;
+      if (code == 429 || code >= 500) {
+        if (last) {
+          throw PluggyException(
+            'A Pluggy não respondeu ao autenticar (HTTP $code). Tente de novo mais tarde.',
+            statusCode: code,
+          );
+        }
+        await _sleep(_backoff(attempt));
+        continue;
+      }
+      if (code == 400 || code == 401 || code == 403) {
+        throw PluggyException(
+          'A Pluggy recusou o Client ID/Secret (HTTP $code). Confira as credenciais.',
+          statusCode: code,
+        );
+      }
+      if (code != 200) {
+        throw PluggyException('A Pluggy respondeu HTTP $code ao autenticar.', statusCode: code);
+      }
+      final key = _decode(resp)['apiKey'];
+      if (key is! String || key.isEmpty) {
+        throw PluggyException('A Pluggy não devolveu a chave de acesso.');
+      }
+      return _apiKey = key;
     }
-    if (resp.statusCode != 200) {
-      throw PluggyException(
-        'A Pluggy recusou o Client ID/Secret (HTTP ${resp.statusCode}). Confira as credenciais.',
-        statusCode: resp.statusCode,
-      );
-    }
-    final key = _decode(resp)['apiKey'];
-    if (key is! String || key.isEmpty) {
-      throw PluggyException('A Pluggy não devolveu a chave de acesso.');
-    }
-    return _apiKey = key;
+    throw PluggyException('A Pluggy não respondeu ao autenticar.');
   }
 
   Map<String, Object?> _decode(http.Response resp) {
