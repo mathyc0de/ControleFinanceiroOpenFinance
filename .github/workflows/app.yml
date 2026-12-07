@@ -21,7 +21,11 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze --fatal-infos
+      # o db.g.dart versionado tem de bater com as tabelas do db.dart (o gerador escreve
+      # com 80 colunas; o repositório guarda formatado com as 120 do projeto)
+      - run: dart run build_runner build -d && dart format lib/data/db.g.dart && git diff --exit-code lib/data/db.g.dart
       - run: flutter test
 
   android:
