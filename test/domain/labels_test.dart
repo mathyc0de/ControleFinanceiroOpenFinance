@@ -21,7 +21,8 @@ void main() {
   test('rótulo da conta: tipo e nome curto', () {
     expect(shortName('Banco Exemplo S.A. - IP'), 'Banco Exemplo S.A.');
     expect(accountLabel('BANK', 'Banco Exemplo - IP'), 'Conta · Banco Exemplo');
-    expect(accountLabel('CREDIT', 'Cartão Exemplo Gold Internacional Plus'), 'Cartão · Cartão Exemplo Gold Int…');
+    expect(accountLabel('CREDIT', 'Cartão Exemplo Gold Internacional Plus'), 'Cartão Exemplo Gold Int…');
     expect(accountLabel('CREDIT', ''), 'Cartão');
+    expect(accountLabel('CREDIT', 'Platinum'), 'Cartão · Platinum');
   });
 }

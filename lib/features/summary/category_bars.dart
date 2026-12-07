@@ -76,7 +76,7 @@ class CategoryBars extends StatelessWidget {
             key: const Key('onlyPrevious'),
             tilePadding: EdgeInsets.zero,
             title: Text(
-              '${onlyPrevious.length} ${onlyPrevious.length == 1 ? 'categoria' : 'categorias'} '
+              '${plural(onlyPrevious.length, 'categoria', 'categorias')} '
               'só no mês anterior',
               style: text.bodyMedium?.copyWith(color: c.labelSecondary),
             ),

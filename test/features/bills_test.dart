@@ -24,7 +24,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a0380,00');
     expect(tester.widget<Text>(find.byKey(const Key('billOfficial'))).data, 'R\$\u00a0380,00');
     expect(find.text('Por cartão'), findsOneWidget);
-    expect(find.text('Cartão · Cartão Exemplo'), findsOneWidget);
+    expect(find.text('Cartão Exemplo'), findsOneWidget);
     expect(find.text('fechada em 01/12 · oficial R\$\u00a0300,00'), findsOneWidget);
     expect(find.text('fechada em 28/11 · oficial R\$\u00a080,00'), findsOneWidget);
     expect(find.text('Itens: R\$\u00a0380,00 (3 itens)'), findsOneWidget);

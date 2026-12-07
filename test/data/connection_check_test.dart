@@ -25,7 +25,7 @@ void main() {
     final res = await checkConnection(fake.pluggy(), [itemA, itemB], now: DateTime.parse('2026-11-20T15:00:00Z'));
     expect(res[0].ok, isTrue);
     expect(res[0].label, 'Banco Exemplo');
-    expect(res[0].accounts, ['Conta · Banco Exemplo', 'Cartão · Cartão Exemplo Gold Int…']);
+    expect(res[0].accounts, ['Conta · Banco Exemplo', 'Cartão Exemplo Gold Int…']);
     expect(res[0].warnings, isEmpty);
     expect(res[1].ok, isFalse);
     expect(res[1].error, contains('HTTP 404'));

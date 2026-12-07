@@ -85,8 +85,21 @@ class MonthTab extends ConsumerWidget {
         children: [
           for (final l in fc.lines)
             ListTile(
-              title: Text(l.estimate ? '${l.label} (estimativa)' : l.label),
-              subtitle: Text(l.detail),
+              title: Text(l.label),
+              subtitle: l.estimate
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Pill('Estimativa', tone: Tone.accent),
+                          Text(l.detail),
+                        ],
+                      ),
+                    )
+                  : Text(l.detail),
               trailing: Text(brl(l.amount)),
             ),
         ],

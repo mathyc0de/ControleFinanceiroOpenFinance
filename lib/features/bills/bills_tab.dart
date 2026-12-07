@@ -61,9 +61,9 @@ class _BillsTabState extends ConsumerState<BillsTab> {
             label: 'Parcelas',
             value: brl(b.installmentsTotal),
             note: [
-              '${b.installmentsCount} ${b.installmentsCount == 1 ? 'parcela' : 'parcelas'}',
+              plural(b.installmentsCount, 'parcela', 'parcelas'),
               if (b.items.list.where((t) => t.tx.isProjected).length case final n when n > 0)
-                '$n ${n == 1 ? 'prevista' : 'previstas'} (o banco ainda não mandou)',
+                '${plural(n, 'prevista', 'previstas')} (o banco ainda não mandou)',
             ].join('; '),
           ),
           AmountRow(
@@ -120,7 +120,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
           accounts: accounts,
         ),
       ItemsSection(
-        header: 'Itens: ${brl(b.items.total)} (${b.items.count} ${b.items.count == 1 ? 'item' : 'itens'})',
+        header: 'Itens: ${brl(b.items.total)} (${plural(b.items.count, 'item', 'itens')})',
         items: b.items.list,
         accounts: accounts,
         empty: 'Nenhuma compra lançada nesta fatura.',

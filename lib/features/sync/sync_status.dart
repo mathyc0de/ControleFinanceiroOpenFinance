@@ -35,7 +35,7 @@ class SyncStatusLine extends ConsumerWidget {
     }
     final (icon, color) = syncStatusIcon(context, last.status);
     final n = last.errors.length;
-    final notes = n == 0 ? '' : ' · $n aviso${n > 1 ? 's' : ''}';
+    final notes = n == 0 ? '' : ' · ${plural(n, 'aviso', 'avisos')}';
     return Center(
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

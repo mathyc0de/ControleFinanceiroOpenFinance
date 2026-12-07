@@ -4,6 +4,7 @@ library;
 import 'classify.dart';
 import 'cycles.dart';
 import 'dates.dart';
+import 'labels.dart';
 import 'models.dart';
 import 'money.dart';
 import 'recurring.dart';
@@ -224,7 +225,7 @@ MonthForecast forecastMonth(
         label: 'Fatura do cartão — parcelas',
         amount: bv.installmentsTotal,
         detail:
-            '${bv.installmentsCount} parcelas; $billNote'
+            '${plural(bv.installmentsCount, 'parcela', 'parcelas')}; $billNote'
             '${ignoredTotal != 0 ? '; sem os itens marcados "Não contar" (${brl(ignoredTotal)})' : ''}',
         estimate: false,
       ),

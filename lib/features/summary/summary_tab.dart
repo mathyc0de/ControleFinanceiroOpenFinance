@@ -32,7 +32,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     return TabList(
       title: 'Resumo',
       subtitle: view == null ? null : _monthPicker(context, view),
-      children: view == null ? asyncPlaceholder(data) : _content(context, shown!, view),
+      children: view == null ? asyncPlaceholder(data) : _content(context, shown!, view, today),
     );
   }
 
@@ -61,21 +61,40 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     );
   }
 
-  List<Widget> _content(BuildContext context, Ledger data, SummaryView v) {
+  List<Widget> _content(BuildContext context, Ledger data, SummaryView v, String today) {
     final c = context.colors;
     final cards = {for (final c in v.checks) c.accountId};
     return [
       const SizedBox(height: 8),
-      KpiCard('Gasto no mês', v.spent, valueKey: const Key('kpiSpent'), lead: true),
+      KpiCard(
+        v.month == monthOf(today) ? 'Consumo em ${monthName(v.month)} até hoje' : 'Consumo em ${monthName(v.month)}',
+        v.spent,
+        valueKey: const Key('kpiSpent'),
+        lead: true,
+      ),
       const SizedBox(height: 8),
       IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: KpiCard('Mês anterior', v.previous, valueKey: const Key('kpiPrevious'))),
+            Expanded(
+              child: KpiCard(
+                '${capitalized(monthName(monthAdd(v.month, -1)))} (mês inteiro)',
+                v.previous,
+                valueKey: const Key('kpiPrevious'),
+              ),
+            ),
             const SizedBox(width: 8),
             Expanded(child: KpiCard('Entradas', v.income, valueKey: const Key('kpiIncome'))),
           ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Text(
+          'Pela data de cada compra. O "Gastos do mês" da aba Mês atual conta o cartão pela fatura '
+          'que vence no mês, por isso os valores diferem.',
+          style: AppText.footnote.copyWith(color: c.labelSecondary),
         ),
       ),
       Section(
@@ -106,7 +125,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                       ),
                     ),
                     title: Text(r.counterparty),
-                    subtitle: Text('${r.count} ${r.count == 1 ? 'transação' : 'transações'}'),
+                    subtitle: Text(plural(r.count, 'transação', 'transações')),
                     trailing: Text(brl(r.total)),
                   ),
               ],

@@ -6,6 +6,12 @@ import '../domain/domain.dart';
 /// "13/12" a partir de 'YYYY-MM-DD' (vazio se não houver data).
 String shortDate(String d) => d.length >= 10 ? '${d.substring(8, 10)}/${d.substring(5, 7)}' : '';
 
+/// "Dezembro": a primeira letra em maiúscula.
+String capitalized(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// "dezembro" a partir de 'YYYY-MM'.
+String monthName(String month) => longMonthLabel(month).split(' de ').first;
+
 /// "dezembro de 2026" a partir de 'YYYY-MM'.
 String longMonthLabel(String month) {
   const names = [

@@ -32,7 +32,7 @@ void main() {
     expect(find.text('out/2026'), findsOneWidget);
 
     // conferência: três faturas, todas conferem; com 2 cartões, o nome do cartão aparece
-    expect(find.text('dez/2026 · Cartão · Cartão Outro'), findsOneWidget);
+    expect(find.text('dez/2026 · Cartão Outro'), findsOneWidget);
     expect(find.textContaining('· confere'), findsNWidgets(3));
 
     // outro mês

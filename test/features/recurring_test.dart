@@ -52,18 +52,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Informe o nome.'), findsOneWidget);
 
-    await fillRecurring(
-      tester,
-      name: 'Streaming',
-      amount: '39,90',
-      account: 'Cartão · Cartão Outro',
-      match: 'streaming',
-    );
+    await fillRecurring(tester, name: 'Streaming', amount: '39,90', account: 'Cartão Outro', match: 'streaming');
     expect(find.text('Nenhuma transação desta conta tem esse texto ainda.'), findsOneWidget);
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.text('Streaming'), findsOneWidget);
-    expect(find.text('Cartão · Cartão Outro · reconhece "streaming"'), findsOneWidget);
+    expect(find.text('Cartão Outro · reconhece "streaming"'), findsOneWidget);
     await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
     await tester.pumpAndSettle();
 
@@ -96,7 +90,7 @@ void main() {
     // vem preenchido com a transação
     String field(String key) => tester.widget<TextField>(find.byKey(Key(key))).controller!.text;
     expect([field('recName'), field('recAmount'), field('recMatch')], ['Compra x3', '50,00', 'Compra x3']);
-    expect(find.text('Cartão · Cartão Exemplo'), findsOneWidget);
+    expect(find.text('Cartão Exemplo'), findsOneWidget);
     expect(find.textContaining('Reconhece 1 transação; a última em 02/12: Compra x3'), findsOneWidget);
     await fillRecurring(tester, name: 'Assinatura', amount: '55');
     await tester.tap(find.text('Salvar'));
@@ -145,7 +139,8 @@ void main() {
     await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
     await tester.pumpAndSettle();
 
-    expect(find.text('Conta — recorrentes previstas (estimativa)'), findsOneWidget);
+    expect(find.text('Conta — recorrentes previstas'), findsOneWidget);
+    expect(find.text('Estimativa'), findsWidgets);
     expect(find.text('Aluguel (R\$\u00a01.200,00); ainda não saíram em dez/2026'), findsOneWidget);
     expect(textOf(tester, 'total'), 'R\$\u00a01.230,00');
     expect(find.text('Conta · Banco Exemplo'), findsOneWidget);

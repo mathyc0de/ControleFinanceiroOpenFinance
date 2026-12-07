@@ -1,6 +1,8 @@
 /// Resultado de uma execução do sync (o que vai para o log e para a tela).
 library;
 
+import 'labels.dart';
+
 enum SyncStatus {
   ok,
   partial,
@@ -37,6 +39,6 @@ class SyncResult {
       SyncStatus.partial => 'Sincronizado com avisos',
       SyncStatus.error => 'Falhou',
     };
-    return '$s: $transactions transações de $accounts contas.';
+    return '$s: ${plural(transactions, 'transação', 'transações')} de ${plural(accounts, 'conta', 'contas')}.';
   }
 }

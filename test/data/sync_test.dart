@@ -118,7 +118,7 @@ void main() {
     final r = await sync.run(creds);
 
     expect(r.status, SyncStatus.partial);
-    expect(r.errors.single, startsWith('Banco A, conta Cartão · Cartão A: '));
+    expect(r.errors.single, startsWith('Banco A, conta Cartão A: '));
     expect((await statusById()).keys, ['pC']); // pA saiu (conta sincronizou); pC ficou
   });
 
@@ -236,7 +236,7 @@ void main() {
 
     expect(r.status, SyncStatus.partial);
     expect(r.errors, [
-      startsWith('Banco A, Cartão · Cartão A: o banco informa'),
+      startsWith('Banco A, Cartão A: o banco informa'),
       'Banco B: a última atualização no Meu Pluggy falhou; os dados podem estar desatualizados.',
     ]);
     final log = (await db.lastSync())!;

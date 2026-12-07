@@ -170,7 +170,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             Text(
               matches.isEmpty
                   ? 'Nenhuma transação desta conta tem esse texto ainda.'
-                  : 'Reconhece ${matches.length} ${matches.length == 1 ? 'transação' : 'transações'}; '
+                  : 'Reconhece ${plural(matches.length, 'transação', 'transações')}; '
                         'a última em ${shortDate(last!.localDate)}: ${last.description} (${brl(last.value)}).',
               key: const Key('recPreview'),
               style: Theme.of(context).textTheme.bodySmall,
