@@ -36,13 +36,4 @@ void main() {
     expect(err('id', 's', ' , '), 'Informe pelo menos um Item ID.');
     expect(err('id', 's', '$itemA, abc'), startsWith('Item ID inválido: abc'));
   });
-
-  test('armazenamento em memória', () async {
-    final store = MemoryCredentialsStore();
-    expect(await store.load(), isNull);
-    await store.save(const Credentials(clientId: 'id', clientSecret: 's', itemIds: [itemA]));
-    expect((await store.load())!.itemIds, [itemA]);
-    await store.clear();
-    expect(await store.load(), isNull);
-  });
 }

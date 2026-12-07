@@ -60,7 +60,7 @@ void main() {
       fake.pluggy(secret: 'errado').authenticate(),
       throwsA(
         isA<PluggyException>()
-            .having((e) => e.isAuth, 'isAuth', isTrue)
+            .having((e) => e.statusCode, 'statusCode', 401)
             .having((e) => e.message, 'message', contains('Confira as credenciais')),
       ),
     );
@@ -86,7 +86,7 @@ void main() {
       flaky((_) => 503).authenticate(),
       throwsA(
         isA<PluggyException>()
-            .having((e) => e.isAuth, 'isAuth', isFalse)
+            .having((e) => e.statusCode, 'statusCode', 503)
             .having((e) => e.message, 'message', isNot(contains('credenciais'))),
       ),
     );
@@ -95,7 +95,7 @@ void main() {
     calls = 0;
     await expectLater(
       flaky((_) => 401).authenticate(),
-      throwsA(isA<PluggyException>().having((e) => e.isAuth, 'isAuth', isTrue)),
+      throwsA(isA<PluggyException>().having((e) => e.statusCode, 'statusCode', 401)),
     );
     expect(calls, 1); // credencial recusada: sem nova tentativa
   });

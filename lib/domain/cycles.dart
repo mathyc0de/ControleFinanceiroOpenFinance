@@ -29,17 +29,6 @@ class CardCycle {
     }
     return m;
   }
-
-  /// Fração do ciclo da fatura `billMonth` que ainda falta depois de `today`.
-  double remainingFraction(String billMonth, String today) {
-    final start = close(monthAdd(billMonth, -1));
-    final end = close(billMonth);
-    if (today.compareTo(end) >= 0) return 0;
-    final total = dayNumber(end) - dayNumber(start);
-    final from = today.compareTo(start) > 0 ? today : start;
-    final left = dayNumber(end) - dayNumber(from);
-    return total != 0 ? (left / total).clamp(0, 1).toDouble() : 0;
-  }
 }
 
 /// Quantas faturas recentes decidem o ciclo do cartão.

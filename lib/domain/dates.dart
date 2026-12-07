@@ -56,16 +56,3 @@ int dayNumber(String date) =>
 
 /// "2026-12" -> "dez/2026"
 String monthLabel(String month) => '${monthNames[_month(month) - 1]}/${month.substring(0, 4)}';
-
-final RegExp _isoMonth = RegExp(r'^\d{4}-\d{2}$');
-final RegExp _labelMonth = RegExp(r'^([a-zç]{3})/(\d{4})$');
-
-/// "dez/2026" -> "2026-12" (aceita também "2026-12"); null se inválido.
-String? parseMonthLabel(String? label) {
-  final s = (label ?? '').trim().toLowerCase();
-  if (_isoMonth.hasMatch(s)) return s;
-  final m = _labelMonth.firstMatch(s);
-  if (m == null) return null;
-  final idx = monthNames.indexOf(m.group(1)!);
-  return idx < 0 ? null : '${m.group(2)}-${pad2(idx + 1)}';
-}

@@ -55,9 +55,6 @@ void main() {
     expect([cy.closingDay, cy.closingOffset], [1, 0]);
     expect(cy.openBillMonth(today), '2026-12');
     expect(cy.openBillMonth('2026-12-01'), '2027-01'); // fecha no próprio dia 1
-    expect(cy.remainingFraction('2026-12', today), approx(11 / 30, 1e-9));
-    expect(cy.remainingFraction('2027-01', today), 1);
-    expect(cy.remainingFraction('2026-11', today), 0);
   });
 
   test('fatura sem data de fechamento ou de vencimento não derruba Faturas e Mês atual', () {
@@ -117,11 +114,11 @@ void main() {
     final lines = linesOf(fc);
     expect(lines['Fatura do cartão — parcelas'], 100);
     expect(lines['Fatura do cartão — outras compras já lançadas'], 250); // 300 − 50 (estorno)
-    expect(lines['Fatura do cartão — compras que ainda vão entrar'], approx(900 * 11 / 30));
+    expect(lines.containsKey('Fatura do cartão — compras que ainda vão entrar'), isFalse); // sem estimativa
     // média mensal da conta em ago–out: aluguel 1500 ×3 + padaria 90
     expect(lines['Gastos na conta — estimativa'], approx((1500 * 3 + 90) / 3));
     expect(lines.containsKey('Gastos na conta já feitos'), isFalse); // mês futuro
-    expect(fc.total, approx(100 + 250 + 330 + 1530));
+    expect(fc.total, approx(100 + 250 + 1530));
     expect(fc.remaining, approx(5000 - fc.total));
     expect(fc.isCurrentMonth, isFalse);
     expect(fc.items.map((t) => t.id).toList()..sort(), ['d1', 'd2', 'd3']);
@@ -155,15 +152,7 @@ void main() {
   });
 
   test('previsão respeita as opções', () {
-    final fc = forecastMonth(
-      fixture(),
-      bills,
-      '2027-01',
-      today,
-      5000,
-      includeCardEstimate: false,
-      includeBankOther: false,
-    );
+    final fc = forecastMonth(fixture(), bills, '2027-01', today, 5000, includeBankOther: false);
     expect(fc.lines.map((l) => l.label), [
       'Fatura do cartão — parcelas',
       'Fatura do cartão — outras compras já lançadas',
@@ -178,35 +167,9 @@ void main() {
     expect(remainingMonthFraction('2026-11', '2026-11-30'), 0);
   });
 
-  test('fatura fechada não tem estimativa', () {
+  test('fatura fechada aparece como fechada no detalhamento', () {
     final fc = forecastMonth(fixture(), bills, '2026-12', '2026-12-03', 0);
-    expect(fc.lines.any((l) => l.label.contains('ainda vão entrar')), isFalse);
     expect(fc.lines[0].detail, contains('fechada'));
-  });
-
-  test('estimativa soma os ciclos de cada cartão', () {
-    final txs = [
-      ...fixture(),
-      classifyTx(
-        tx(
-          'k1',
-          'CREDIT',
-          '2026-10-20T12:00:00Z',
-          600,
-          accountId: 'card2',
-          paymentType: 'SINGLE',
-          billMonth: '2026-11',
-        ),
-      ),
-    ];
-    final bills2 = [
-      ...bills,
-      const Bill(id: 'c2', accountId: 'card2', dueDate: '2026-11-15', closingDate: '2026-11-05', totalAmount: 600),
-    ];
-    // card2 fecha dia 5: fatura de dez está aberta, falta (5/12 − 20/11) = 15 de 30 dias
-    final fc = forecastMonth(txs, bills2, '2026-12', today, 0, includeBankOther: false);
-    final est = fc.lines.firstWhere((l) => l.label.contains('ainda vão entrar'));
-    expect(est.amount, approx(900 * 11 / 30 + (600 / 3) * 15 / 30));
   });
 
   test('fatura por cartão: cada um com o próprio ciclo; a soma bate com o total', () {
@@ -236,13 +199,11 @@ void main() {
       final byCard = billViewsByCard(txs, bills2, month, today);
       expect(byCard.keys, ['card', 'card2']);
       expect(sumOf(byCard.values, (b) => b.total), approx(all.total), reason: month);
-      expect(sumOf(byCard.values, (b) => b.estimate), approx(all.estimate), reason: month);
       expect(byCard.values.expand((b) => b.items).map((t) => t.id).toSet(), all.items.map((t) => t.id).toSet());
     }
     final dec = billViewsByCard(txs, bills2, '2026-12', today);
     expect(dec['card2']!.launched, 80);
     expect(dec['card2']!.items.single.id, 'k2');
-    expect(dec['card2']!.estimate, approx((600 / 3) * 15 / 30)); // card2 fecha dia 5
     expect(dec['card']!.items.map((t) => t.id), isNot(contains('k2')));
     // fatura de nov: a do card2 tem total oficial; a do card também
     final nov = billViewsByCard(txs, bills2, '2026-11', today);
@@ -576,9 +537,6 @@ void main() {
     expect(monthAdd('2026-01', -1), '2025-12');
     expect(monthAdd('2026-01', -13), '2024-12');
     expect(monthLabel('2026-12'), 'dez/2026');
-    expect(parseMonthLabel('dez/2026'), '2026-12');
-    expect(parseMonthLabel('2027-03'), '2027-03');
-    expect(parseMonthLabel('xyz'), isNull);
     final ids = parseItemIds('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee, abc\naaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
     expect(ids, ['aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'abc']);
     expect(invalidItemIds(ids), ['abc']);

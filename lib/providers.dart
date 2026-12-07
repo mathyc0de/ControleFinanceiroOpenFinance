@@ -149,7 +149,6 @@ final currentMonthProvider = FutureProvider<MonthForecast?>((ref) async {
     monthOf(today),
     today,
     salary ?? 0,
-    includeCardEstimate: false, // só o lançado + recorrentes (decisão de 05/12/2026)
     recurrings: data.recurrings,
   );
 });
@@ -191,9 +190,8 @@ class BillScreen {
   final Map<String, BillView> byCard;
 }
 
-/// Fatura atual (vence no mês corrente) e a próxima (null: sem transações). Sem a
-/// estimativa de compras à vista (pouco confiável): só o que já foi lançado e as
-/// recorrentes cadastradas.
+/// Fatura atual (vence no mês corrente) e a próxima (null: sem transações): o que já
+/// foi lançado e as recorrentes cadastradas.
 final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
   final data = await ref.watch(localDataProvider.future);
   if (data.txs.isEmpty) return null;
@@ -204,8 +202,8 @@ final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
     for (final (title, month) in [('Fatura atual', cur), ('Próxima fatura', monthAdd(cur, 1))])
       BillScreen(
         title: title,
-        all: billView(txs, data.bills, month, today, includeCardEstimate: false, recurrings: data.recurrings),
-        byCard: billViewsByCard(txs, data.bills, month, today, includeCardEstimate: false, recurrings: data.recurrings),
+        all: billView(txs, data.bills, month, today, recurrings: data.recurrings),
+        byCard: billViewsByCard(txs, data.bills, month, today, recurrings: data.recurrings),
       ),
   ];
 });

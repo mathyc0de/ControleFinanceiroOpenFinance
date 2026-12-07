@@ -26,9 +26,6 @@ class PluggyException implements Exception {
   final String message;
   final int? statusCode;
 
-  /// Credencial recusada (Client ID/Secret errados ou revogados).
-  bool get isAuth => statusCode == 401 || statusCode == 403;
-
   @override
   String toString() => message;
 }

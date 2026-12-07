@@ -98,19 +98,6 @@ void main() {
     expect(billView(txs, bills, '2026-12', today, recurrings: [streaming]).predicted, isEmpty);
   });
 
-  test('cartão: cobranças que casam ficam fora da média das compras à vista', () {
-    // uma cobrança de 30 em cada fatura passada (set, out, nov)
-    final txs = [
-      ...base,
-      for (final m in ['2026-09', '2026-10', '2026-11']) cardCharge('st$m', 30, m),
-    ];
-    final plain = billView(txs, bills, '2026-12', today);
-    final withRec = billView(txs, bills, '2026-12', today, recurrings: [streaming]);
-    final frac = 11 / 30;
-    expect(plain.estimate, approx((900 + 30) * frac));
-    expect(withRec.estimate, approx(900 * frac));
-  });
-
   test('conta: prevista no mês sem a real; a real substitui; mês passado não tem', () {
     // nov: o aluguel (r3, dia 05) já saiu
     final nov = forecastMonth(base, bills, '2026-11', today, 5000, recurrings: [aluguel]);
@@ -145,16 +132,8 @@ void main() {
       accountType: 'BANK',
       matchText: 'aluguel',
     );
-    MonthForecast fc(String today) => forecastMonth(
-      txs,
-      const [],
-      '2026-11',
-      today,
-      1000,
-      includeCardEstimate: false,
-      includeBankOther: false,
-      recurrings: [rent],
-    );
+    MonthForecast fc(String today) =>
+        forecastMonth(txs, const [], '2026-11', today, 1000, includeBankOther: false, recurrings: [rent]);
     expect(fc(today).total, 80); // hoje (20/11): ainda prevista
     expect(fc(today).predicted.map((r) => r.id), [9]);
     expect(fc('2026-11-25').total, 80); // no dia: saiu, vale o real
@@ -208,7 +187,7 @@ void main() {
       accountType: 'CREDIT',
       matchText: 'streaming x',
     );
-    final bv = billView(txs, bills, '2026-12', today, includeCardEstimate: false, recurrings: [rec]);
+    final bv = billView(txs, bills, '2026-12', today, recurrings: [rec]);
     expect(bv.predicted.map((r) => r.id), [1]);
     expect(bv.total, approx(0)); // −39,90 do estorno + 39,90 previsto
   });

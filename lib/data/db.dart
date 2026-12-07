@@ -135,15 +135,6 @@ const String _kLock = 'lock_enabled';
 /// Quantas execuções o log guarda.
 const int syncLogKeep = 100;
 
-/// Quanto o aparelho já tem guardado (para a tela inicial).
-class LocalCounts {
-  const LocalCounts({this.transactions = 0, this.accounts = 0, this.bills = 0});
-
-  final int transactions;
-  final int accounts;
-  final int bills;
-}
-
 @DriftDatabase(tables: [Transactions, Accounts, Bills, UserMarks, Recurrings, SyncLog, Settings])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
@@ -212,20 +203,6 @@ class AppDatabase extends _$AppDatabase {
   Future<List<Account>> allAccounts() async => [for (final r in await select(accounts).get()) _accountOf(r)];
 
   Future<List<Bill>> allBills() async => [for (final r in await select(bills).get()) _billOf(r)];
-
-  Future<LocalCounts> counts() async {
-    Future<int> count(TableInfo<Table, Object?> t) async {
-      final c = countAll();
-      final row = await (selectOnly(t)..addColumns([c])).getSingle();
-      return row.read(c) ?? 0;
-    }
-
-    return LocalCounts(
-      transactions: await count(transactions),
-      accounts: await count(accounts),
-      bills: await count(bills),
-    );
-  }
 
   // ------------------------------------------------------------ sync
 

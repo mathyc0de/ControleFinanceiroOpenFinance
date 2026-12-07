@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'helpers/memory_credentials_store.dart';
+
 const itemA = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 http.Response json(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status);

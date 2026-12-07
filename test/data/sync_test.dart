@@ -115,8 +115,10 @@ void main() {
     expect([r.transactions, r.accounts], [3, 3]);
     expect(r.summary, 'Sincronizado: 3 transações de 3 contas.');
 
-    final c = await db.counts();
-    expect([c.transactions, c.accounts, c.bills], [3, 3, 1]);
+    expect(
+      [(await db.allTransactions()).length, (await db.allAccounts()).length, (await db.allBills()).length],
+      [3, 3, 1],
+    );
     expect((await db.allTransactions()).map((t) => t.id), ['b1', 'a1', 'c1']); // mais recente primeiro
     expect((await db.allBills()).single.totalAmount, 50);
     final card = (await db.allTransactions()).firstWhere((t) => t.id == 'c1');
@@ -314,7 +316,7 @@ void main() {
     expect(r.status, SyncStatus.error);
     expect(r.summary, 'Falhou: 0 transações de 0 contas.');
     expect((await statusById()).keys, ['pA']);
-    expect((await db.counts()).accounts, 3);
+    expect(await db.allAccounts(), hasLength(3));
   });
 
   test('id repetido na resposta da Pluggy não derruba o sync: fica uma linha e vai para o log', () async {

@@ -87,8 +87,8 @@ void main() {
   test('entram na próxima fatura e não contam como cobrança de recorrente', () {
     final txs = [...fixture(), parcel('a', 1, 3, '2026-12')];
     final withP = [...txs, ...projectedInstallments(txs, bills, today)];
-    final before = billView(txs, bills, '2027-01', today, includeCardEstimate: false);
-    final after = billView(withP, bills, '2027-01', today, includeCardEstimate: false);
+    final before = billView(txs, bills, '2027-01', today);
+    final after = billView(withP, bills, '2027-01', today);
     expect(after.total, closeTo(before.total + 100, 0.001));
     expect(after.installmentsTotal, closeTo(before.installmentsTotal + 100, 0.001));
     const r = Recurring(
