@@ -16,9 +16,10 @@ import 'credentials.dart';
 import 'db.dart';
 import 'pluggy_client.dart';
 
-/// Erro de um banco/conta para o log: a mensagem da Pluggy ou, num dado inesperado,
-/// a descrição do erro.
-String _message(Object e) => e is PluggyException ? e.message : '$e';
+/// Erro de um banco/conta para o log: a mensagem da Pluggy (com o detalhe técnico, que
+/// a tela esconde) ou, num dado inesperado, um aviso com a descrição do erro.
+String _message(Object e) =>
+    e is PluggyException ? e.forLog : withTechnicalDetail('algo deu errado ao ler estes dados', '$e');
 
 class SyncService {
   SyncService(this.db, this.clientFactory, {DateTime Function()? now}) : _now = now ?? DateTime.now;
@@ -39,7 +40,7 @@ class SyncService {
       return await _run(creds, started);
     } on Object catch (e, st) {
       _report(e, st);
-      final errors = ['Erro inesperado no sync: $e'];
+      final errors = [withTechnicalDetail('Algo deu errado na sincronização. Tente de novo.', '$e')];
       try {
         return await _finish(started, SyncStatus.error, errors, 0, 0, const {});
       } on Object catch (e2, st2) {
@@ -49,7 +50,7 @@ class SyncService {
           status: SyncStatus.error,
           startedAt: started,
           finishedAt: _now(),
-          errors: [...errors, 'Não foi possível gravar o log: $e2'],
+          errors: [...errors, withTechnicalDetail('Não foi possível gravar o log de sincronização.', '$e2')],
         );
       }
     }
@@ -65,7 +66,7 @@ class SyncService {
       try {
         await client.authenticate(); // credencial errada: falha logo, sem mexer nos dados
       } on PluggyException catch (e) {
-        return await _finish(started, SyncStatus.error, [e.message], 0, 0, const {});
+        return await _finish(started, SyncStatus.error, [e.forLog], 0, 0, const {});
       }
       final errors = <String>[];
       final items = <String, Map<String, Object?>>{};
@@ -103,7 +104,7 @@ class SyncService {
                 // grava o que veio, com aviso; sem a lista inteira, nenhuma pendente sai
                 txs = e.partial;
                 complete = false;
-                errors.add('$label, conta ${accountLabel(a.type, a.name)}: ${e.message}');
+                errors.add('$label, ${accountLabel(a.type, a.name)}: ${e.forLog}');
               }
               for (final w in accountWarnings(a, txs.length)) {
                 errors.add('$label, ${accountLabel(a.type, a.name)}: $w.');
@@ -128,7 +129,7 @@ class SyncService {
               if (complete) synced.add(a.id);
               txCount += txs.length;
             } on Object catch (e) {
-              errors.add('$label, conta ${accountLabel(a.type, a.name)}: ${_message(e)}');
+              errors.add('$label, ${accountLabel(a.type, a.name)}: ${_message(e)}');
             }
           }
         } on Object catch (e) {
@@ -163,7 +164,7 @@ class SyncService {
             removedAccountIds: removed,
           );
         } on Object catch (e) {
-          errors.add('Não foi possível gravar os dados no aparelho: $e');
+          errors.add(withTechnicalDetail('Não foi possível gravar os dados no aparelho.', '$e'));
           status = SyncStatus.error;
         }
       }

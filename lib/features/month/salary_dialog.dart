@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/report.dart';
 import '../../domain/domain.dart';
 import '../../ui/design.dart';
 import '../../ui/format.dart';
@@ -16,9 +17,11 @@ Future<void> editSalary(BuildContext context, WidgetRef ref) async {
   if (value == null) return;
   try {
     await ref.read(salaryProvider.notifier).save(value.amount);
-  } on Object catch (e) {
+  } on Object catch (e, st) {
+    reportError('salário', e, st);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível salvar o salário: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Não foi possível salvar o salário. Tente de novo.')));
     }
   }
 }

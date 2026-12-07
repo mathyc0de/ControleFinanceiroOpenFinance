@@ -73,7 +73,7 @@ class RecurringsPage extends ConsumerWidget {
             ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text('Erro ao ler os dados: $error')),
+        AsyncError() => const Center(child: Text('Não foi possível ler os dados. Feche e abra o app de novo.')),
         _ => const Center(child: Spinner()),
       },
     );

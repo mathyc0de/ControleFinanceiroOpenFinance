@@ -8,11 +8,28 @@ import '../../app/providers.dart';
 import '../../domain/domain.dart';
 import '../../ui/design.dart';
 import '../../ui/format.dart';
+import '../settings/config_page.dart';
 import 'sync_log_page.dart';
 import 'sync_providers.dart';
 
 void openSyncLog(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SyncLogPage()));
+
+void openCredentials(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConfigPage()));
+
+/// Botão "Revisar credenciais" (a Pluggy recusou o Client ID/Secret).
+class ReviewCredentialsButton extends StatelessWidget {
+  const ReviewCredentialsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    key: const Key('reviewCredentials'),
+    onPressed: () => openCredentials(context),
+    icon: const Icon(Icons.key_rounded),
+    label: const Text('Revisar credenciais'),
+  );
+}
 
 /// "Atualizado hoje às 18:30 · 1 aviso", alinhada à esquerda como o título; o toque abre
 /// o log. Durante o sync, "Sincronizando…" com o indicador (e anúncio no leitor de tela).
@@ -80,19 +97,33 @@ class SyncWarnings extends ConsumerWidget {
     if (last == null || last.errors.isEmpty) return const SizedBox.shrink();
     final failed = last.status == SyncStatus.error;
     final extra = last.errors.length - max;
+    // o detalhe técnico (rota, código HTTP) fica só no histórico
     return NoticeBanner(
       key: const Key('syncWarnings'),
       negative: failed,
       icon: failed ? Icons.error_rounded : Icons.warning_rounded,
-      title: failed ? 'A sincronização falhou' : 'Avisos da última sincronização',
+      title: last.credentialsRefused
+          ? 'A Pluggy não aceitou as credenciais'
+          : failed
+          ? 'A sincronização falhou'
+          : 'Avisos da última sincronização',
       children: [
-        for (final e in last.errors.take(max)) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('• $e')),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => openSyncLog(context),
-            child: Text(extra > 0 ? 'Ver todos (${last.errors.length})' : 'Ver log'),
+        for (final e in last.errors.take(max))
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: Text('• ${withoutTechnicalDetail(e)}'),
           ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.sm,
+          children: [
+            TextButton(
+              onPressed: () => openSyncLog(context),
+              child: Text(extra > 0 ? 'Ver todos (${last.errors.length})' : 'Ver histórico'),
+            ),
+            if (last.credentialsRefused) const ReviewCredentialsButton(),
+          ],
         ),
       ],
     );

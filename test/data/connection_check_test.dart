@@ -28,7 +28,7 @@ void main() {
     expect(res[0].accounts, ['Conta · Banco Exemplo', 'Cartão Exemplo Gold Int…']);
     expect(res[0].warnings, isEmpty);
     expect(res[1].ok, isFalse);
-    expect(res[1].error, contains('HTTP 404'));
+    expect(res[1].error, contains('confira o Item ID')); // sem código HTTP na tela
     expect(res[1].label, 'Banco bbbbbbbb…');
   });
 

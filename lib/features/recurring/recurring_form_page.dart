@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/report.dart';
 import '../../domain/domain.dart';
 import '../../ui/design.dart';
 import '../../ui/format.dart';
@@ -76,8 +77,9 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             matchText: match,
             sourceTxId: widget.from?.id,
           );
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = 'Não foi possível salvar: $e');
+    } on Object catch (e, st) {
+      reportError('salvar recorrente', e, st);
+      if (mounted) setState(() => _error = 'Não foi possível salvar. Tente de novo.');
       return;
     }
     if (mounted) Navigator.of(context).pop();
@@ -102,8 +104,9 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     if (ok != true) return;
     try {
       await ref.read(recurringActionsProvider).delete(widget.editing!.id);
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = 'Não foi possível apagar: $e');
+    } on Object catch (e, st) {
+      reportError('apagar recorrente', e, st);
+      if (mounted) setState(() => _error = 'Não foi possível apagar. Tente de novo.');
       return;
     }
     if (mounted) Navigator.of(context).pop();

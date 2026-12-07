@@ -38,7 +38,17 @@ class SyncResultCard extends StatelessWidget {
         for (final e in result.errors)
           Padding(
             padding: const EdgeInsets.fromLTRB(58, 0, 16, 10),
-            child: Text('• $e', style: AppText.subheadline.copyWith(color: c.label)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('• ${withoutTechnicalDetail(e)}', style: AppText.subheadline.copyWith(color: c.label)),
+                if (e.length > withoutTechnicalDetail(e).length)
+                  Text(
+                    e.substring(withoutTechnicalDetail(e).length + 2, e.length - 1),
+                    style: AppText.footnote.copyWith(color: c.labelSecondary),
+                  ),
+              ],
+            ),
           ),
       ],
     );
@@ -53,14 +63,14 @@ class SyncLogPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final logs = ref.watch(syncLogsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Log de sincronização')),
+      appBar: AppBar(title: const Text('Histórico de sincronização')),
       body: switch (logs) {
         AsyncData(value: final l) when l.isEmpty => const Center(child: Text('Nenhuma sincronização ainda.')),
         AsyncData(value: final l) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [for (final r in l) SyncResultCard(result: r)],
         ),
-        AsyncError(:final error) => Center(child: Text('Erro ao ler o log: $error')),
+        AsyncError() => const Center(child: Text('Não foi possível ler o histórico. Feche e abra o app de novo.')),
         _ => const Center(child: Spinner()),
       },
     );

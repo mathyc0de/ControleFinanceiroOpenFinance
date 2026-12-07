@@ -31,10 +31,10 @@ void main() {
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.text('Avisos da última sincronização'), findsOneWidget);
-    expect(find.textContaining('Banco Exemplo: a última atualização no Meu Pluggy falhou (ERROR)'), findsOneWidget);
-    await tester.tap(find.text('Ver log'));
+    expect(find.textContaining('Banco Exemplo: a última atualização no Meu Pluggy falhou;'), findsOneWidget);
+    await tester.tap(find.text('Ver histórico'));
     await tester.pumpAndSettle();
-    expect(find.text('Log de sincronização'), findsOneWidget);
+    expect(find.text('Histórico de sincronização'), findsOneWidget);
   });
 
   testWidgets('sem avisos, sem painel; credencial recusada mostra a falha', (tester) async {
@@ -48,7 +48,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(testApp(bad));
     await tester.pumpAndSettle();
-    expect(find.text('A sincronização falhou'), findsOneWidget);
-    expect(find.textContaining('Confira as credenciais'), findsOneWidget);
+    expect(find.text('A Pluggy não aceitou as credenciais'), findsOneWidget);
+    expect(find.textContaining('Revise as credenciais'), findsOneWidget);
+    expect(find.textContaining('HTTP'), findsNothing); // o código fica só no histórico
+    // sem dados e sem credencial válida, puxar não adianta: o botão leva às credenciais
+    expect(find.byKey(const Key('reviewCredentials')), findsNWidgets(2));
+    await tester.tap(find.byKey(const Key('reviewCredentials')).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('clientId')), findsOneWidget);
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver histórico'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('POST /auth → HTTP 401'), findsOneWidget); // no histórico, sim
   });
 }

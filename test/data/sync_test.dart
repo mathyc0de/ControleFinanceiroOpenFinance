@@ -118,7 +118,7 @@ void main() {
     final r = await sync.run(creds);
 
     expect(r.status, SyncStatus.partial);
-    expect(r.errors.single, startsWith('Banco A, conta Cartão A: '));
+    expect(r.errors.single, startsWith('Banco A, Cartão A: '));
     expect((await statusById()).keys, ['pC']); // pA saiu (conta sincronizou); pC ficou
   });
 
@@ -251,7 +251,8 @@ void main() {
 
     final r = await sync.run(creds);
     expect(r.status, SyncStatus.error);
-    expect(r.errors.single, contains('Confira as credenciais'));
+    expect(r.errors.single, contains('Revise as credenciais'));
+    expect(r.credentialsRefused, isTrue);
     expect((await statusById()).keys, ['a1']);
     expect((await db.syncHistory()).map((l) => l.status), [SyncStatus.error, SyncStatus.ok]);
   });
@@ -302,7 +303,7 @@ void main() {
     final r = await s.run(creds);
 
     expect(r.status, SyncStatus.error);
-    expect(r.errors.single, contains('Erro inesperado no sync'));
+    expect(r.errors.single, contains('Algo deu errado na sincronização'));
     expect((await db.lastSync())!.errors.single, contains('resposta estranha'));
   });
 

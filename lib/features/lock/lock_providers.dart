@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../app/report.dart';
 import '../../data/device_auth.dart';
 
 /// Bloqueio ligado? Desligado por padrão.
@@ -29,8 +30,9 @@ class LockEnabledNotifier extends AsyncNotifier<bool> {
     }
     try {
       await ref.read(databaseProvider).setLockEnabled(on);
-    } on Object catch (e) {
-      return 'Não foi possível salvar a preferência: $e';
+    } on Object catch (e, st) {
+      reportError('bloqueio', e, st);
+      return 'Não foi possível salvar a preferência. Tente de novo.';
     }
     state = AsyncData(on);
     return null;

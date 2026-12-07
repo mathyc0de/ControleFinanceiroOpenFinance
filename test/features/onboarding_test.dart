@@ -26,7 +26,8 @@ void main() {
     await tester.tap(find.text('Testar conexão'));
     await tester.pumpAndSettle();
     expect(find.text('Banco Exemplo'), findsOneWidget);
-    expect(find.textContaining('falhou (ERROR)'), findsOneWidget);
+    expect(find.textContaining('a última atualização no Meu Pluggy falhou'), findsOneWidget);
+    expect(find.textContaining('ERROR'), findsNothing); // sem códigos na tela
     expect(find.text('Conta · Banco Exemplo'), findsOneWidget);
     expect(await store.load(), isNull); // testar não salva
 
@@ -50,7 +51,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('itemIds')), itemA);
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Confira as credenciais'), findsOneWidget);
+    expect(find.textContaining('Revise as credenciais'), findsOneWidget);
+    expect(find.textContaining('HTTP'), findsNothing);
     expect(await store.load(), isNull);
   });
 

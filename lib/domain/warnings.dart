@@ -2,6 +2,7 @@
 library;
 
 import 'dates.dart';
+import 'labels.dart';
 import 'models.dart';
 import 'money.dart';
 
@@ -14,18 +15,18 @@ const int itemStaleDays = 3;
 List<String> itemWarnings(PluggyItem item, int accountCount, DateTime now) {
   final out = <String>[];
   final status = item.status;
-  final detail = item.errorMessage.isNotEmpty
-      ? item.errorMessage
-      : (item.errorCode.isNotEmpty ? item.errorCode : item.executionStatus);
-  final detailText = detail.isNotEmpty ? ' ($detail)' : '';
+  // só a mensagem do banco, que é para pessoas; códigos (ERROR, LOGIN_ERROR) não
+  final detailText = item.errorMessage.isNotEmpty ? ' (${item.errorMessage})' : '';
   if (status == 'OUTDATED') {
     out.add('a última atualização no Meu Pluggy falhou$detailText; os dados podem estar desatualizados');
   } else if (status.isNotEmpty && status != 'UPDATED' && status != 'UPDATING') {
-    out.add('está com status $status$detailText no Meu Pluggy (pode precisar renovar o consentimento)');
+    out.add(
+      '${itemStatusLabel(status).toLowerCase()} no Meu Pluggy$detailText; pode ser preciso renovar o consentimento',
+    );
   }
   final consent = DateTime.tryParse(item.consentExpiresAt);
   if (consent != null && consent.isBefore(now)) {
-    out.add('o consentimento venceu em ${isoDay(item.consentExpiresAt)}; renove no Meu Pluggy');
+    out.add('o consentimento venceu em ${brDay(item.consentExpiresAt)}; renove no Meu Pluggy');
   }
   if (accountCount == 0) {
     out.add('nenhuma conta compartilhada; confira no Meu Pluggy se o banco está conectado e autorizado');
@@ -34,7 +35,7 @@ List<String> itemWarnings(PluggyItem item, int accountCount, DateTime now) {
   if (updated != null && status == 'UPDATED') {
     final days = now.difference(updated).inMilliseconds / Duration.millisecondsPerDay;
     if (days > itemStaleDays) {
-      out.add('sem atualização no Meu Pluggy desde ${isoDay(item.lastUpdatedAt)}');
+      out.add('sem atualização no Meu Pluggy desde ${brDay(item.lastUpdatedAt)}');
     }
   }
   return out;

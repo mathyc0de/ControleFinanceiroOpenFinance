@@ -40,27 +40,18 @@ T? shownValue<T>(AsyncValue<T> value) => value is AsyncError ? null : value.valu
 
 /// Conteúdo de uma aba enquanto carrega, sem dados ou com erro.
 List<Widget> asyncPlaceholder(AsyncValue<Object?> value) => switch (value) {
-  AsyncError(:final error) => [
-    Section(
-      children: [
-        ListTile(
-          leading: const IconTile(Icons.error_outline_rounded, tone: Tone.negative),
-          title: Text('Erro ao ler os dados: $error'),
-        ),
-      ],
-    ),
-  ],
-  AsyncData() => [
+  AsyncError() => [
     const Section(
       children: [
         ListTile(
-          leading: IconTile(Icons.inbox_rounded, tone: Tone.gray),
-          title: Text('Sem transações ainda.'),
-          subtitle: Text('Puxe a tela para baixo para sincronizar com a Pluggy.'),
+          leading: IconTile(Icons.error_outline_rounded, tone: Tone.negative),
+          title: Text('Não foi possível ler os dados do aparelho.'),
+          subtitle: Text('Feche e abra o app de novo.'),
         ),
       ],
     ),
   ],
+  AsyncData() => [const _NoData()],
   _ => [
     const Padding(
       padding: EdgeInsets.all(32),
@@ -68,3 +59,32 @@ List<Widget> asyncPlaceholder(AsyncValue<Object?> value) => switch (value) {
     ),
   ],
 };
+
+/// Sem transações: convida a sincronizar ou, se a Pluggy recusou as credenciais (puxar
+/// não adiantaria), leva para revisá-las.
+class _NoData extends ConsumerWidget {
+  const _NoData();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final refused = ref.watch(lastSyncProvider).value?.credentialsRefused ?? false;
+    return Section(
+      children: [
+        ListTile(
+          leading: const IconTile(Icons.inbox_rounded, tone: Tone.gray),
+          title: const Text('Sem transações ainda.'),
+          subtitle: Text(
+            refused
+                ? 'A Pluggy recusou o Client ID ou o Client Secret; revise as credenciais para sincronizar.'
+                : 'Puxe a tela para baixo para sincronizar com a Pluggy.',
+          ),
+        ),
+        if (refused)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.lg),
+            child: Align(alignment: Alignment.centerLeft, child: ReviewCredentialsButton()),
+          ),
+      ],
+    );
+  }
+}

@@ -29,7 +29,7 @@ void main() {
       throwsA(
         isA<PluggyException>()
             .having((e) => e.statusCode, 'statusCode', 401)
-            .having((e) => e.message, 'message', contains('Confira as credenciais')),
+            .having((e) => e.message, 'message', contains('Revise as credenciais')),
       ),
     );
   });
@@ -107,7 +107,7 @@ void main() {
     });
     await expectLater(
       fake.pluggy().bills('card'),
-      throwsA(isA<PluggyException>().having((e) => e.message, 'message', contains('após várias tentativas'))),
+      throwsA(isA<PluggyException>().having((e) => e.message, 'message', contains('tente de novo mais tarde'))),
     );
     expect(fake.calls.where((c) => c.startsWith('GET /bills')).length, 4);
   });
@@ -138,7 +138,9 @@ void main() {
     });
     final p = fake.pluggy();
     Matcher noResults(String name) => throwsA(
-      isA<PluggyException>().having((e) => e.message, 'message', 'Pluggy $name → resposta sem a lista de resultados.'),
+      isA<PluggyException>()
+          .having((e) => e.message, 'message', contains('resposta inesperada'))
+          .having((e) => e.detail, 'detail', 'GET $name → resposta sem a lista de resultados'),
     );
     await expectLater(p.transactions(const Account(id: 'card', type: 'CREDIT')), noResults('/v2/transactions'));
     await expectLater(p.bills('card'), noResults('/bills'));
@@ -152,7 +154,9 @@ void main() {
     await expectLater(
       fake.pluggy().item(itemA),
       throwsA(
-        isA<PluggyException>().having((e) => e.message, 'message', 'Pluggy /items/$itemA → HTTP 404: Item not found'),
+        isA<PluggyException>()
+            .having((e) => e.message, 'message', 'a Pluggy não encontrou este banco; confira o Item ID')
+            .having((e) => e.detail, 'detail', 'GET /items/$itemA → HTTP 404: Item not found'),
       ),
     );
   });
@@ -213,7 +217,7 @@ void main() {
       fake.pluggy().transactions(const Account(id: 'card', type: 'CREDIT')),
       throwsA(
         isA<PluggyTruncatedException>()
-            .having((e) => e.message, 'message', contains('paginação'))
+            .having((e) => e.message, 'message', contains('incompleta'))
             .having((e) => e.partial.length, 'partial', PluggyClient.maxPages),
       ),
     );

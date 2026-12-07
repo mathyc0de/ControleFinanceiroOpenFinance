@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
+import '../../app/report.dart';
 import '../../data/connection_check.dart';
 import '../../data/credentials.dart';
 import '../../data/pluggy_client.dart';
+import '../../domain/domain.dart';
 import '../../ui/design.dart';
+import '../../ui/format.dart';
 import 'config_controller.dart';
 import 'credentials_guide.dart';
 import 'credentials_providers.dart';
@@ -55,9 +59,10 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
       _error = e.message;
     } on PluggyException catch (e) {
       _error = e.message;
-    } on Object catch (e) {
+    } on Object catch (e, st) {
       // ex.: o armazenamento seguro do aparelho recusou gravar
-      _error = 'Não foi possível concluir: $e';
+      reportError('configuração', e, st);
+      _error = 'Não foi possível concluir. Tente de novo.';
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -150,7 +155,11 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
                     child: Text(_error!, style: AppText.subheadline.copyWith(color: context.colors.negative)),
                   ),
-                if (_checks != null) Section(header: 'Conexão', children: [for (final c in _checks!) _ItemCheckRow(c)]),
+                if (_checks != null)
+                  Section(
+                    header: 'Conexão',
+                    children: [for (final c in _checks!) _ItemCheckRow(c, ref.read(clockProvider)())],
+                  ),
                 if (saved.value != null) const Section(header: 'Segurança', children: [LockSwitch()]),
               ],
             ),
@@ -159,15 +168,16 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
 }
 
 class _ItemCheckRow extends StatelessWidget {
-  const _ItemCheckRow(this.check);
+  const _ItemCheckRow(this.check, this.now);
 
   final ItemCheck check;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final ok = check.ok && check.warnings.isEmpty;
-    final updated = check.lastUpdatedAt.length >= 10 ? check.lastUpdatedAt.substring(0, 10) : '';
+    final updatedAt = DateTime.tryParse(check.lastUpdatedAt);
     return ListTile(
       leading: ok
           ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
@@ -178,7 +188,11 @@ class _ItemCheckRow extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (check.ok) Text('Status: ${check.status}${updated.isNotEmpty ? ' · atualizado em $updated' : ''}'),
+          if (check.ok)
+            Text(
+              '${itemStatusLabel(check.status)}'
+              '${updatedAt != null ? ' · dados do Meu Pluggy de ${relativeDateTime(updatedAt, now)}' : ''}',
+            ),
           if (check.accounts.isNotEmpty) Text(check.accounts.join('\n')),
           for (final w in check.warnings) Text(w, style: TextStyle(color: c.warning)),
           if (check.error.isNotEmpty) Text(check.error, style: TextStyle(color: c.negative)),

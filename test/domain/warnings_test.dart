@@ -14,20 +14,20 @@ void main() {
     expect(itemWarnings(ok, 2, now), isEmpty);
     expect(
       itemWarnings(ok.copyWith(status: 'OUTDATED', executionStatus: 'ERROR'), 2, now).first,
-      contains('falhou (ERROR)'),
+      allOf(contains('falhou;'), isNot(contains('ERROR'))),
     );
     expect(
       itemWarnings(ok.copyWith(status: 'LOGIN_ERROR', errorMessage: 'Consentimento revogado'), 2, now).first,
-      contains('LOGIN_ERROR (Consentimento revogado)'),
+      contains('erro de acesso ao banco no Meu Pluggy (Consentimento revogado)'),
     );
     expect(
       itemWarnings(ok.copyWith(consentExpiresAt: '2026-11-01T00:00:00Z'), 2, now).first,
-      contains('consentimento venceu em 2026-11-01'),
+      contains('consentimento venceu em 01/11/2026'),
     );
     expect(itemWarnings(ok, 0, now).first, contains('nenhuma conta'));
     expect(
       itemWarnings(ok.copyWith(lastUpdatedAt: '2026-11-10T00:00:00Z'), 2, now).first,
-      contains('desde 2026-11-10'),
+      contains('desde 10/11/2026'),
     );
     expect(itemWarnings(ok.copyWith(status: 'UPDATING'), 2, now), isEmpty); // atualizando agora: não é erro
   });

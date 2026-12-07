@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/report.dart';
 import '../../domain/domain.dart';
 import '../../ui/design.dart';
 import '../../ui/format.dart';
@@ -72,8 +73,9 @@ class TransactionSheet extends ConsumerWidget {
                     String? error;
                     try {
                       await ref.read(marksActionsProvider).setIgnored(t, v);
-                    } on Object catch (e) {
-                      error = 'Não foi possível salvar a marcação: $e';
+                    } on Object catch (e, st) {
+                      reportError('não contar', e, st);
+                      error = 'Não foi possível salvar a marcação. Tente de novo.';
                     }
                     if (context.mounted) Navigator.of(context).pop();
                     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));

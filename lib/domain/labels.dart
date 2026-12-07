@@ -6,6 +6,18 @@ import 'models.dart';
 /// "1 parcela", "2 parcelas", "0 contas".
 String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
+/// O status de um banco no Meu Pluggy em palavras ("UPDATED" → "Atualizado").
+String itemStatusLabel(String status) => switch (status) {
+  'UPDATED' => 'Atualizado',
+  'UPDATING' => 'Atualizando',
+  'OUTDATED' => 'Desatualizado',
+  'LOGIN_ERROR' => 'Erro de acesso ao banco',
+  'WAITING_USER_INPUT' => 'Esperando uma ação sua',
+  'WAITING_USER_ACTION' => 'Esperando uma ação sua',
+  '' => 'Sem status',
+  _ => 'Com problema',
+};
+
 /// O nome sem o sufixo " - ..." ("Banco Exemplo S.A. - IP" → "Banco Exemplo S.A.").
 String shortName(String name) => name.split(' - ').first.trim();
 

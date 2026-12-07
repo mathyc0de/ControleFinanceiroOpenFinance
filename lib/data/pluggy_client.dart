@@ -21,19 +21,33 @@ import 'pluggy_json.dart';
 
 const String pluggyBaseUrl = 'https://api.pluggy.ai';
 
+/// Falha ao falar com a Pluggy: `message` é para a pessoa; `detail` (rota, código
+/// HTTP, resposta) vai só para o log de sincronização.
 class PluggyException implements Exception {
-  PluggyException(this.message, {this.statusCode});
+  PluggyException(this.message, {this.statusCode, this.detail});
 
   final String message;
   final int? statusCode;
+  final String? detail;
+
+  /// A mensagem com o detalhe técnico, para o log.
+  String get forLog => withTechnicalDetail(message, detail);
 
   @override
-  String toString() => message;
+  String toString() => forLog;
 }
+
+/// O que cada rota busca, para as mensagens de erro.
+String _what(String path) => switch (path) {
+  '/accounts' => 'as contas',
+  '/v2/transactions' => 'as transações',
+  '/bills' => 'as faturas',
+  _ => 'os dados do banco',
+};
 
 /// O cursor de transações passou do limite de páginas: `partial` tem o que foi lido.
 class PluggyTruncatedException extends PluggyException {
-  PluggyTruncatedException(super.message, this.partial);
+  PluggyTruncatedException(super.message, this.partial, {super.detail});
 
   final List<Tx> partial;
 }
@@ -88,7 +102,9 @@ class PluggyClient {
             )
             .timeout(timeout);
       } on Exception {
-        if (last) throw PluggyException('Sem conexão com a Pluggy. Confira a internet e tente de novo.');
+        if (last) {
+          throw PluggyException('Sem conexão com a Pluggy. Confira a internet e tente de novo.', detail: 'POST /auth');
+        }
         await _sleep(_backoff(attempt));
         continue;
       }
@@ -96,29 +112,34 @@ class PluggyClient {
       if (code == 429 || code >= 500) {
         if (last) {
           throw PluggyException(
-            'A Pluggy não respondeu ao autenticar (HTTP $code). Tente de novo mais tarde.',
+            'A Pluggy não respondeu. Tente de novo mais tarde.',
             statusCode: code,
+            detail: 'POST /auth → HTTP $code',
           );
         }
         await _sleep(_backoff(attempt));
         continue;
       }
       if (code == 400 || code == 401 || code == 403) {
-        throw PluggyException(
-          'A Pluggy recusou o Client ID/Secret (HTTP $code). Confira as credenciais.',
-          statusCode: code,
-        );
+        throw PluggyException(credentialsRefusedMessage, statusCode: code, detail: 'POST /auth → HTTP $code');
       }
       if (code != 200) {
-        throw PluggyException('A Pluggy respondeu HTTP $code ao autenticar.', statusCode: code);
+        throw PluggyException(
+          'A Pluggy não aceitou a conexão agora. Tente de novo mais tarde.',
+          statusCode: code,
+          detail: 'POST /auth → HTTP $code',
+        );
       }
       final key = _decode(resp)['apiKey'];
       if (key is! String || key.isEmpty) {
-        throw PluggyException('A Pluggy não devolveu a chave de acesso.');
+        throw PluggyException(
+          'A Pluggy respondeu de um jeito inesperado. Tente de novo mais tarde.',
+          detail: 'POST /auth sem apiKey',
+        );
       }
       return _apiKey = key;
     }
-    throw PluggyException('A Pluggy não respondeu ao autenticar.');
+    throw PluggyException('A Pluggy não respondeu. Tente de novo mais tarde.', detail: 'POST /auth');
   }
 
   Map<String, Object?> _decode(http.Response resp) {
@@ -142,7 +163,7 @@ class PluggyClient {
         resp = await _http.get(Uri.parse('$baseUrl$path'), headers: {'X-API-KEY': key}).timeout(timeout);
       } on Exception {
         if (attempt == maxAttempts - 1) {
-          throw PluggyException('Sem conexão com a Pluggy ($name). Confira a internet e tente de novo.');
+          throw PluggyException('sem conexão com a Pluggy; confira a internet e tente de novo', detail: 'GET $name');
         }
         await _sleep(_backoff(attempt));
         continue;
@@ -161,14 +182,21 @@ class PluggyClient {
       final body = _decode(resp);
       if (code != 200) {
         final msg = body['message'];
+        final where = name.startsWith('/items/') ? '/items' : name;
         throw PluggyException(
-          'Pluggy $name → HTTP $code: ${msg is String && msg.isNotEmpty ? msg : 'erro'}',
+          code == 404 && where == '/items'
+              ? 'a Pluggy não encontrou este banco; confira o Item ID'
+              : 'não foi possível buscar ${_what(where)} na Pluggy',
           statusCode: code,
+          detail: 'GET $name → HTTP $code: ${msg is String && msg.isNotEmpty ? msg : 'erro'}',
         );
       }
       return body;
     }
-    throw PluggyException('Pluggy $name não respondeu após várias tentativas.');
+    throw PluggyException(
+      'a Pluggy não respondeu ao buscar ${_what(name.startsWith('/items/') ? '/items' : name)}; tente de novo mais tarde',
+      detail: 'GET $name: sem resposta após $maxAttempts tentativas',
+    );
   }
 
   Duration _backoff(int attempt) => Duration(milliseconds: 1000 * math.pow(2, attempt).toInt());
@@ -178,7 +206,12 @@ class PluggyClient {
   /// sincronizada sem nada e apagaria as pendentes dela.
   List<Map<String, Object?>> _results(String name, Map<String, Object?> body) {
     final r = body['results'];
-    if (r is! List) throw PluggyException('Pluggy $name → resposta sem a lista de resultados.');
+    if (r is! List) {
+      throw PluggyException(
+        'a Pluggy mandou uma resposta inesperada ao buscar ${_what(name)}',
+        detail: 'GET $name → resposta sem a lista de resultados',
+      );
+    }
     return [
       for (final e in r)
         if (e is Map) e.cast<String, Object?>(),
@@ -206,8 +239,9 @@ class PluggyClient {
     }
     final short = account.id.length > 8 ? account.id.substring(0, 8) : account.id;
     throw PluggyTruncatedException(
-      'a paginação de transações não terminou (conta $short…); ficaram só as ${out.length} primeiras.',
+      'a lista de transações veio incompleta; ficaram só as ${out.length} primeiras',
       out,
+      detail: 'GET /v2/transactions: a paginação não terminou em $maxPages páginas (conta $short…)',
     );
   }
 
