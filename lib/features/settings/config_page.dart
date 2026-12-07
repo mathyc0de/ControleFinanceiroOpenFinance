@@ -51,10 +51,13 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
     });
     try {
       await action();
-    } on CredentialsError catch (e) {
+    } on InvalidCredentialsException catch (e) {
       _error = e.message;
     } on PluggyException catch (e) {
       _error = e.message;
+    } on Object catch (e) {
+      // ex.: o armazenamento seguro do aparelho recusou gravar
+      _error = 'Não foi possível concluir: $e';
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -66,4 +66,22 @@ void main() {
     expect(find.text('segredo'), findsNothing);
     expect(find.text(itemA), findsOneWidget);
   });
+
+  testWidgets('erro inesperado ao salvar (armazenamento seguro) aparece na tela', (tester) async {
+    await tester.pumpWidget(testApp(_FailingStore()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('clientId')), 'id');
+    await tester.enterText(find.byKey(const Key('clientSecret')), 'segredo');
+    await tester.enterText(find.byKey(const Key('itemIds')), itemA);
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Não foi possível concluir'), findsOneWidget);
+    expect(find.text('Configurar Pluggy'), findsOneWidget); // continua na configuração
+  });
+}
+
+/// Armazenamento seguro que recusa gravar (ex.: Keystore indisponível).
+class _FailingStore extends MemoryCredentialsStore {
+  @override
+  Future<void> save(Credentials c) async => throw StateError('keystore indisponível');
 }

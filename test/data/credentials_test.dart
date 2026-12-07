@@ -26,7 +26,7 @@ void main() {
       try {
         validateCredentials(clientId: id, clientSecret: s, itemIdsText: items);
         return '';
-      } on CredentialsError catch (e) {
+      } on InvalidCredentialsException catch (e) {
         return e.message;
       }
     }

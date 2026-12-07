@@ -296,6 +296,25 @@ void main() {
     expect((await failing.lastSyncLog())!.status, 'error');
   });
 
+  test('erro inesperado fora dos bancos vira execução com erro no log, sem lançar', () async {
+    final s = SyncService(db, (_) => _BrokenAuthClient(fake), now: () => DateTime.utc(2026, 12, 4, 15));
+    final r = await s.run(creds);
+
+    expect(r.status, SyncStatus.error);
+    expect(r.errors.single, contains('Erro inesperado no sync'));
+    expect((await db.lastSync())!.errors.single, contains('resposta estranha'));
+  });
+
+  test('sem conseguir gravar nem o log, o sync devolve o erro sem lançar', () async {
+    final failing = _FailingLogDb();
+    addTearDown(failing.close);
+    final s = SyncService(failing, (_) => fake.pluggy(), now: () => DateTime.utc(2026, 12, 4, 15));
+    final r = await s.run(creds);
+
+    expect(r.status, SyncStatus.error);
+    expect(r.errors.last, contains('Não foi possível gravar o log'));
+  });
+
   test('paginação que não termina: grava o que veio, com aviso, sem apagar pendentes', () async {
     fake.txs['contaA'] = [tx('pA', '2026-12-03', -20, status: 'PENDING'), tx('velha', '2026-11-03', -5)];
     await sync.run(creds);
@@ -372,4 +391,22 @@ class _TruncatingClient extends PluggyClient {
       for (final t in p) normalizePluggyTx(t, account),
     ]);
   }
+}
+
+/// Banco que falha ao gravar o log do sync.
+class _FailingLogDb extends AppDatabase {
+  _FailingLogDb() : super(NativeDatabase.memory());
+
+  @override
+  Future<void> addSyncLog(SyncResult result, {Map<String, Object?> items = const {}}) async =>
+      throw StateError('disco cheio');
+}
+
+/// Cliente que falha na autenticação com um erro que não é da Pluggy.
+class _BrokenAuthClient extends PluggyClient {
+  _BrokenAuthClient(FakePluggy fake)
+    : super(clientId: 'id', clientSecret: 'segredo', httpClient: fake.client, sleep: (_) async {});
+
+  @override
+  Future<String> authenticate() async => throw const FormatException('resposta estranha');
 }

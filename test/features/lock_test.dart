@@ -133,6 +133,24 @@ void main() {
     expect(await db.lockEnabled(), isFalse);
     expect(auth.calls, 0);
   });
+
+  testWidgets('erro ao gravar a preferência do bloqueio aparece no interruptor', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    final auth = FakeAuth();
+    await tester.pumpWidget(testApp(store, db: _LockWriteFailsDb(), auth: auth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lockSwitch')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Não foi possível salvar a preferência'), findsOneWidget);
+    expect(auth.calls, 1);
+    // o interruptor não fica travado: dá para tentar de novo
+    await tester.tap(find.byKey(const Key('lockSwitch')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, 2);
+  });
 }
 
 /// Banco em que ler a preferência do bloqueio falha.
@@ -141,4 +159,12 @@ class _LockReadFailsDb extends AppDatabase {
 
   @override
   Future<bool> lockEnabled() async => throw StateError('falha ao ler');
+}
+
+/// Banco em que gravar a preferência do bloqueio falha.
+class _LockWriteFailsDb extends AppDatabase {
+  _LockWriteFailsDb() : super(NativeDatabase.memory());
+
+  @override
+  Future<void> setLockEnabled(bool on) async => throw StateError('disco cheio');
 }

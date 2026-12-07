@@ -13,7 +13,14 @@ Future<void> editSalary(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (_) => _SalaryDialog(initial: current),
   );
-  if (value != null) await ref.read(salaryProvider.notifier).save(value.amount);
+  if (value == null) return;
+  try {
+    await ref.read(salaryProvider.notifier).save(value.amount);
+  } on Object catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível salvar o salário: $e')));
+    }
+  }
 }
 
 class _SalaryInput {

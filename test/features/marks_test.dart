@@ -1,6 +1,8 @@
 // "Não contar" pela tela (Pluggy simulada, dados sintéticos).
 
 import 'package:controle_financeiro/data/credentials.dart';
+import 'package:controle_financeiro/data/db.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -97,4 +99,23 @@ void main() {
     expect(find.textContaining('parcela 3/5'), findsOneWidget);
     expect(find.text('Não conta'), findsOneWidget); // selo, não texto na linha
   });
+
+  testWidgets('erro ao gravar a marcação fecha a folha e avisa, sem mudar os totais', (tester) async {
+    tallScreen(tester);
+    final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    await tester.pumpWidget(testApp(store, db: _MarksFailDb()));
+    await tester.pumpAndSettle();
+    await toggle(tester, 't2');
+    expect(find.byKey(const Key('ignoreSwitch')), findsNothing);
+    expect(find.textContaining('Não foi possível salvar a marcação'), findsOneWidget);
+    expect(textOf(tester, 'total'), r'R$ 30,00');
+  });
+}
+
+/// Banco em que gravar as marcações falha.
+class _MarksFailDb extends AppDatabase {
+  _MarksFailDb() : super(NativeDatabase.memory());
+
+  @override
+  Future<void> setIgnored(String key, bool ignored, {DateTime? at}) async => throw StateError('disco cheio');
 }

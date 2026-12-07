@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,8 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(syncControllerProvider.notifier).sync());
+    // o sync não lança: falhas vão para o log e aparecem no topo das abas
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(ref.read(syncControllerProvider.notifier).sync()));
   }
 
   @override

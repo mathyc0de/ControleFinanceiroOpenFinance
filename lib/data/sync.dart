@@ -5,8 +5,11 @@
 /// - Um banco que saiu da configuração (`itemIds`) tem os dados apagados no próximo
 ///   sync que gravar alguma coisa; as marcações do usuário ficam.
 /// - Avisos dos bancos (`itemWarnings`/`accountWarnings`) entram no resultado e no log.
-/// - Toda execução vai para o log de sync, inclusive as que falham.
+/// - Toda execução vai para o log de sync, inclusive as que falham; `run` nunca lança:
+///   um erro inesperado vira uma execução com erro.
 library;
+
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../domain/domain.dart';
 import 'credentials.dart';
@@ -26,11 +29,37 @@ class SyncService {
 
   Future<SyncResult>? _running;
 
-  /// Uma execução por vez: chamar de novo enquanto roda devolve a mesma.
-  Future<SyncResult> run(Credentials creds) => _running ??= _run(creds).whenComplete(() => _running = null);
+  /// Uma execução por vez: chamar de novo enquanto roda devolve a mesma. Não lança: um
+  /// erro inesperado (fora do que cada banco já trata) vira uma execução com erro no log.
+  Future<SyncResult> run(Credentials creds) => _running ??= _guarded(creds).whenComplete(() => _running = null);
 
-  Future<SyncResult> _run(Credentials creds) async {
+  Future<SyncResult> _guarded(Credentials creds) async {
     final started = _now();
+    try {
+      return await _run(creds, started);
+    } on Object catch (e, st) {
+      _report(e, st);
+      final errors = ['Erro inesperado no sync: $e'];
+      try {
+        return await _finish(started, SyncStatus.error, errors, 0, 0, const {});
+      } on Object catch (e2, st2) {
+        // nem o log pôde ser gravado: a tela ainda recebe o erro
+        _report(e2, st2);
+        return SyncResult(
+          status: SyncStatus.error,
+          startedAt: started,
+          finishedAt: _now(),
+          errors: [...errors, 'Não foi possível gravar o log: $e2'],
+        );
+      }
+    }
+  }
+
+  static void _report(Object e, StackTrace st) {
+    if (kDebugMode) debugPrint('sync: $e\n$st');
+  }
+
+  Future<SyncResult> _run(Credentials creds, DateTime started) async {
     final client = clientFactory(creds);
     try {
       try {

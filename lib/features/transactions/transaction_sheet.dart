@@ -67,8 +67,16 @@ class TransactionSheet extends ConsumerWidget {
                   title: 'Não contar',
                   value: t.isIgnored,
                   onChanged: (v) async {
-                    await ref.read(marksActionsProvider).setIgnored(t, v);
+                    // a folha fecha de qualquer jeito; um erro do banco aparece na tela de baixo
+                    final messenger = ScaffoldMessenger.of(context);
+                    String? error;
+                    try {
+                      await ref.read(marksActionsProvider).setIgnored(t, v);
+                    } on Object catch (e) {
+                      error = 'Não foi possível salvar a marcação: $e';
+                    }
                     if (context.mounted) Navigator.of(context).pop();
+                    if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
                   },
                 ),
               ],

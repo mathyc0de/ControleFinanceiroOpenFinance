@@ -65,16 +65,21 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     final match = _match.text.trim();
     final error = validateRecurring(name: name, amount: amount, accountId: _accountId, matchText: match);
     if (error != null) return setState(() => _error = error);
-    await ref
-        .read(recurringActionsProvider)
-        .save(
-          id: widget.editing?.id,
-          name: name,
-          amount: amount!,
-          accountId: _accountId!,
-          matchText: match,
-          sourceTxId: widget.from?.id,
-        );
+    try {
+      await ref
+          .read(recurringActionsProvider)
+          .save(
+            id: widget.editing?.id,
+            name: name,
+            amount: amount!,
+            accountId: _accountId!,
+            matchText: match,
+            sourceTxId: widget.from?.id,
+          );
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = 'Não foi possível salvar: $e');
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -95,7 +100,12 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
       ),
     );
     if (ok != true) return;
-    await ref.read(recurringActionsProvider).delete(widget.editing!.id);
+    try {
+      await ref.read(recurringActionsProvider).delete(widget.editing!.id);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = 'Não foi possível apagar: $e');
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

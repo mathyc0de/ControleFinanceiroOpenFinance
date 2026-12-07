@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../data/credentials.dart';
 import '../../data/sync.dart';
 import '../../domain/domain.dart';
 import '../settings/credentials_providers.dart';
@@ -27,17 +28,19 @@ class SyncController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Sincroniza com as credenciais salvas (sem credenciais: não faz nada). Quem chama
-  /// (abrir o app, puxar para atualizar) não trata erros: uma falha inesperada (ex.: ao
-  /// gravar o log) devolve null, e a tela continua com o último sync do log.
+  /// Sincroniza com as credenciais salvas (sem credenciais, ou sem conseguir lê-las:
+  /// não faz nada). Não lança: o SyncService transforma erros em execuções com erro.
   Future<SyncResult?> sync() async {
-    final creds = await ref.read(credentialsProvider.future);
+    final Credentials? creds;
+    try {
+      creds = await ref.read(credentialsProvider.future);
+    } on Object {
+      return null;
+    }
     if (creds == null) return null;
     state = true;
     try {
       return await ref.read(syncServiceProvider).run(creds);
-    } on Object {
-      return null;
     } finally {
       ref.invalidate(lastSyncProvider);
       ref.invalidate(syncLogsProvider);

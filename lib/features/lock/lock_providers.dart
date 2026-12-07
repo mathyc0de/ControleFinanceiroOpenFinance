@@ -27,7 +27,11 @@ class LockEnabledNotifier extends AsyncNotifier<bool> {
         return e.message;
       }
     }
-    await ref.read(databaseProvider).setLockEnabled(on);
+    try {
+      await ref.read(databaseProvider).setLockEnabled(on);
+    } on Object catch (e) {
+      return 'Não foi possível salvar a preferência: $e';
+    }
     state = AsyncData(on);
     return null;
   }

@@ -14,8 +14,9 @@ class Credentials {
   final List<String> itemIds;
 }
 
-class CredentialsError implements Exception {
-  CredentialsError(this.message);
+/// O formulário das credenciais tem um campo vazio ou um Item ID inválido.
+class InvalidCredentialsException implements Exception {
+  InvalidCredentialsException(this.message);
 
   final String message;
 
@@ -33,12 +34,14 @@ Credentials validateCredentials({
   final id = clientId.trim();
   final secret = clientSecret.trim().isNotEmpty ? clientSecret.trim() : (savedSecret ?? '');
   final itemIds = parseItemIds(itemIdsText);
-  if (id.isEmpty) throw CredentialsError('Informe o Client ID.');
-  if (secret.isEmpty) throw CredentialsError('Informe o Client Secret.');
-  if (itemIds.isEmpty) throw CredentialsError('Informe pelo menos um Item ID.');
+  if (id.isEmpty) throw InvalidCredentialsException('Informe o Client ID.');
+  if (secret.isEmpty) throw InvalidCredentialsException('Informe o Client Secret.');
+  if (itemIds.isEmpty) throw InvalidCredentialsException('Informe pelo menos um Item ID.');
   final bad = invalidItemIds(itemIds);
   if (bad.isNotEmpty) {
-    throw CredentialsError('Item ID inválido: ${bad.join(', ')} (formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).');
+    throw InvalidCredentialsException(
+      'Item ID inválido: ${bad.join(', ')} (formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).',
+    );
   }
   return Credentials(clientId: id, clientSecret: secret, itemIds: itemIds);
 }
