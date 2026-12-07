@@ -124,7 +124,15 @@ class SyncService {
               }
               if (a.isCard) {
                 try {
-                  bills.addAll(await client.bills(a.id));
+                  final bs = await client.bills(a.id);
+                  final invalid = bs.where((b) => !b.isValid).length;
+                  if (invalid > 0) {
+                    errors.add(
+                      'Faturas do cartão ${a.name}: $invalid sem data de vencimento ou de fechamento '
+                      '(ficaram de fora).',
+                    );
+                  }
+                  bills.addAll(bs.where((b) => b.isValid));
                 } catch (e) {
                   errors.add('Faturas do cartão ${a.name}: ${_message(e)}');
                 }

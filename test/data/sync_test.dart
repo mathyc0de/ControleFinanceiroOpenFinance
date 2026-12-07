@@ -252,6 +252,18 @@ void main() {
     expect([for (final b in await db.allBills()) '${b.id}:${b.totalAmount}'], ['f2:60.0', 'f1:100.0']);
   });
 
+  test('fatura sem data de fechamento fica de fora, com aviso', () async {
+    fake.bills['cartaoA'] = [
+      {'id': 'f1', 'dueDate': '2026-12-08T00:00:00.000Z', 'billClosingDate': '2026-12-01T00:00:00.000Z'},
+      {'id': 'f2', 'dueDate': '2027-01-08T00:00:00.000Z', 'billClosingDate': null},
+    ];
+    final r = await sync.run(creds);
+
+    expect(r.status, SyncStatus.partial);
+    expect(r.errors.single, 'Faturas do cartão Cartão A: 1 sem data de vencimento ou de fechamento (ficaram de fora).');
+    expect((await db.allBills()).map((b) => b.id), ['f1']);
+  });
+
   test('avisos dos bancos entram no resultado e no log', () async {
     fake.itemStatus[itemB] = 'OUTDATED';
     fake.accounts[itemA]![1]['balance'] = 50; // limite usado e nenhuma compra

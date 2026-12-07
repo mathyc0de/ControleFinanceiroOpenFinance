@@ -24,8 +24,14 @@ List<Tx> mergeTransactions(List<Tx> existing, List<Tx> fetched, Set<String> sync
   return stableSorted(out, (a, b) => b.dateIso.compareTo(a.dateIso));
 }
 
-/// Mescla faturas por id (a Pluggy só devolve as ~12 últimas).
+/// Mescla faturas por id (a Pluggy só devolve as ~12 últimas). Faturas sem data de
+/// vencimento ou de fechamento válida ficam de fora (inclusive as já guardadas).
 List<Bill> mergeBills(List<Bill> existing, List<Bill> fetched) {
-  final byId = <String, Bill>{for (final b in existing) b.id: b, for (final b in fetched) b.id: b};
+  final byId = <String, Bill>{
+    for (final b in existing)
+      if (b.isValid) b.id: b,
+    for (final b in fetched)
+      if (b.isValid) b.id: b,
+  };
   return stableSorted(byId.values, (a, b) => b.dueDate.compareTo(a.dueDate));
 }

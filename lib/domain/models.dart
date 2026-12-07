@@ -1,6 +1,8 @@
 /// Registros guardados no aparelho, já normalizados a partir da Pluggy.
 library;
 
+import 'dates.dart';
+
 const String accountTypeBank = 'BANK';
 const String accountTypeCredit = 'CREDIT';
 
@@ -116,7 +118,11 @@ class Bill {
   final double totalAmount;
   final double minimumPayment;
 
-  String get billMonth => dueDate.substring(0, 7);
+  /// Vencimento e fechamento são datas válidas. A Pluggy às vezes manda um dos dois
+  /// nulo; uma fatura assim não serve para o ciclo nem para a conferência.
+  bool get isValid => isIsoDate(dueDate) && isIsoDate(closingDate);
+
+  String get billMonth => isIsoDate(dueDate) ? dueDate.substring(0, 7) : '';
 }
 
 /// Estado de um item (um banco) no Meu Pluggy.

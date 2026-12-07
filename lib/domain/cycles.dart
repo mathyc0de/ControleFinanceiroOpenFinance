@@ -41,7 +41,9 @@ class CardCycle {
   }
 }
 
-CardCycle cycleFromBills(List<Bill> bills) {
+/// Ciclo a partir das faturas do cartão (só as com datas válidas).
+CardCycle cycleFromBills(List<Bill> all) {
+  final bills = all.where((b) => b.isValid).toList();
   if (bills.isEmpty) return const CardCycle(1, 0);
   final last = bills.reduce((a, b) => b.dueDate.compareTo(a.dueDate) > 0 ? b : a);
   final close = last.closingDate;

@@ -27,6 +27,15 @@ String todayLocal([DateTime? now]) => _ymd((now ?? DateTime.now()).toUtc().subtr
 
 String monthOf(String date) => date.substring(0, 7);
 
+final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// 'YYYY-MM-DD' de um dia que existe ('2026-02-30' e '' não são).
+bool isIsoDate(String s) {
+  if (!_isoDate.hasMatch(s)) return false;
+  final d = DateTime.utc(_year(s), _month(s), int.parse(s.substring(8, 10)));
+  return _ymd(d) == s;
+}
+
 int _year(String s) => int.parse(s.substring(0, 4));
 int _month(String s) => int.parse(s.substring(5, 7));
 

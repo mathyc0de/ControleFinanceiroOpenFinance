@@ -60,6 +60,21 @@ void main() {
     expect(cy.remainingFraction('2026-11', today), 0);
   });
 
+  test('fatura sem data de fechamento ou de vencimento não derruba Faturas e Mês atual', () {
+    // a mais recente (dez) vem sem fechamento: o ciclo sai das válidas (fecha dia 1)
+    final noClose = normalizeBill('card', {'id': 'x', 'dueDate': '2026-12-08T00:00:00.000Z', 'totalAmount': 10});
+    final noDue = normalizeBill('card', {'id': 'y', 'billClosingDate': '2027-01-01T00:00:00.000Z'});
+    expect([noClose.isValid, noDue.isValid, bills.first.isValid], [false, false, true]);
+    final all = [...bills, noClose, noDue];
+    final txs = fixture();
+    final bv = billView(txs, all, '2026-12', today);
+    expect(bv.closeDate, '2026-12-01');
+    expect(cycleFromBills(all).closingDay, 1);
+    expect(() => forecastMonth(txs, all, '2026-11', today, 0), returnsNormally);
+    expect(billCheck(txs, all).map((r) => r.billMonth), ['2026-11', '2026-10', '2026-09', '2026-08']);
+    expect(mergeBills(all, [noClose]).map((b) => b.id), ['b11', 'b10', 'b9', 'b8']);
+  });
+
   test('ciclo com fechamento no mês anterior ao vencimento', () {
     final cy = cycleFromBills([const Bill(id: 'x', accountId: 'c', dueDate: '2026-11-05', closingDate: '2026-10-27')]);
     expect([cy.closingDay, cy.closingOffset], [27, -1]);

@@ -129,16 +129,17 @@ List<BillCheckRow> billCheck(List<ClassifiedTx> txs, List<Bill> bills) {
   }
   final rows = [
     for (final b in bills)
-      () {
-        final s = round2(sums['${b.accountId}|${b.billMonth}'] ?? 0);
-        return BillCheckRow(
-          billMonth: b.billMonth,
-          accountId: b.accountId,
-          total: round2(b.totalAmount),
-          transactions: s,
-          difference: round2(b.totalAmount - s),
-        );
-      }(),
+      if (b.isValid)
+        () {
+          final s = round2(sums['${b.accountId}|${b.billMonth}'] ?? 0);
+          return BillCheckRow(
+            billMonth: b.billMonth,
+            accountId: b.accountId,
+            total: round2(b.totalAmount),
+            transactions: s,
+            difference: round2(b.totalAmount - s),
+          );
+        }(),
   ];
   return stableSorted(rows, (a, b) => b.billMonth.compareTo(a.billMonth));
 }
