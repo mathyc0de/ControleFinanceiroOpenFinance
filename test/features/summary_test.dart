@@ -1,6 +1,7 @@
 // Aba "Resumo" (Pluggy simulada, dados sintéticos).
 
 import 'package:controle_financeiro/data/credentials.dart';
+import 'package:controle_financeiro/features/summary/series_chart.dart';
 import 'package:controle_financeiro/ui/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,10 @@ void main() {
     await tester.tap(find.text('Ver tabela'));
     await tester.pumpAndSettle();
     expect(find.text('out/2026'), findsOneWidget);
+    expect(find.text('set/2026'), findsNothing); // antes do primeiro mês com dados: fora, não zero
+    final chart = tester.widget<SeriesChart>(find.byType(SeriesChart));
+    expect(chart.description, startsWith('Gráfico de gastos e entradas de out/2026 a dez/2026.'));
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == chart.description), findsOneWidget);
 
     // conferência: três faturas, todas conferem; com 2 cartões, o nome do cartão aparece
     expect(find.text('dez/2026 · Cartão Outro'), findsOneWidget);

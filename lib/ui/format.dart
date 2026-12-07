@@ -45,12 +45,31 @@ String relativeDateTime(DateTime d, DateTime now) {
 /// "1.234,56": o valor em reais sem o "R$ ", para um campo com o prefixo fixo.
 String plainAmount(double v) => brl(v).replaceFirst('R\$\u00a0', '');
 
-/// "1,2 mil", "15 mil", "800" (eixo do gráfico, em reais).
+/// "1,2 mil", "5 mil", "15 mil", "800" (eixo do gráfico, em reais).
 String compactBrl(double v) {
   final a = v.abs();
   if (a < 1000) return '${v.round()}';
   final k = v / 1000;
-  return '${(a >= 10000 ? k.toStringAsFixed(0) : k.toStringAsFixed(1)).replaceAll('.', ',')} mil';
+  final text = a >= 10000 ? k.toStringAsFixed(0) : k.toStringAsFixed(1);
+  return '${text.endsWith('.0') ? text.substring(0, text.length - 2) : text.replaceAll('.', ',')} mil';
+}
+
+/// Passo "redondo" do eixo para dividir `max` em cerca de `steps` faixas: 1, 2, 2,5 ou
+/// 5 vezes uma potência de 10 (ex.: 7.000 em 4 → 2.000).
+double niceStep(double max, {int steps = 4}) {
+  if (max <= 0) return 250;
+  final raw = max / steps;
+  var magnitude = 1.0;
+  while (magnitude * 10 <= raw) {
+    magnitude *= 10;
+  }
+  while (magnitude > raw) {
+    magnitude /= 10;
+  }
+  for (final m in [1.0, 2.0, 2.5, 5.0, 10.0]) {
+    if (m * magnitude >= raw) return m * magnitude;
+  }
+  return 10 * magnitude;
 }
 
 /// "fechada em 01/12" / "aberta, fecha em 28/12" (vazio sem ciclo conhecido).

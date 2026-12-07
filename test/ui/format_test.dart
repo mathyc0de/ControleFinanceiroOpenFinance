@@ -38,6 +38,9 @@ void main() {
       [compactBrl(800), compactBrl(1234), compactBrl(15000), compactBrl(-2500)],
       ['800', '1,2 mil', '15 mil', '-2,5 mil'],
     );
+    expect(compactBrl(5000), '5 mil');
+    // passos redondos para o eixo (antes: 2,3/4,7/7,0 mil)
+    expect([niceStep(7000), niceStep(4700), niceStep(380), niceStep(10000), niceStep(0)], [2000, 2000, 100, 2500, 250]);
   });
 
   test('estado da fatura', () {

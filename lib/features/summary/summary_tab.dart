@@ -131,7 +131,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
       ),
       Section(
         header: 'Gastos × entradas',
-        note: 'últimos 12 meses',
+        note: 'até 12 meses, desde o primeiro com dados',
         children: [Padding(padding: const EdgeInsets.fromLTRB(8, 16, 16, 0), child: SeriesChart(v.series))],
       ),
       Section(
