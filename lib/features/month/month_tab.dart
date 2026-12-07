@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/providers.dart';
-import '../domain/domain.dart';
-import '../features/month/month_providers.dart';
-import '../features/transactions/ledger_providers.dart';
-import 'design.dart';
-import 'format.dart';
-import 'widgets.dart';
+import '../../app/providers.dart';
+import '../../domain/domain.dart';
+import '../../ui/design.dart';
+import '../../ui/format.dart';
+import '../home/tab_list.dart';
+import '../transactions/item_sections.dart';
+import '../transactions/ledger_providers.dart';
+import 'month_providers.dart';
+import 'salary_dialog.dart';
 
 /// Aba "Mês atual": salário, gastos do mês, "Resta no mês", o detalhamento e os itens
 /// já lançados (fatura que vence no mês + Pix/débitos da conta).
@@ -32,7 +34,7 @@ class MonthTab extends ConsumerWidget {
     final c = context.colors;
     final accounts = ref.watch(localDataProvider).value?.accounts ?? const {};
     final hasSalary = (ref.watch(salaryProvider).value ?? 0) > 0;
-    void edit() => _editSalary(context, ref);
+    void edit() => editSalary(context, ref);
     return [
       Section(
         children: [
@@ -122,70 +124,4 @@ class MonthTab extends ConsumerWidget {
         accounts: accounts,
         empty: empty,
       );
-
-  Future<void> _editSalary(BuildContext context, WidgetRef ref) async {
-    final current = ref.read(salaryProvider).value;
-    final value = await showDialog<_SalaryInput>(
-      context: context,
-      builder: (_) => _SalaryDialog(initial: current),
-    );
-    if (value != null) await ref.read(salaryProvider.notifier).save(value.amount);
-  }
-}
-
-class _SalaryInput {
-  const _SalaryInput(this.amount);
-
-  final double? amount;
-}
-
-class _SalaryDialog extends StatefulWidget {
-  const _SalaryDialog({this.initial});
-
-  final double? initial;
-
-  @override
-  State<_SalaryDialog> createState() => _SalaryDialogState();
-}
-
-class _SalaryDialogState extends State<_SalaryDialog> {
-  late final _ctrl = TextEditingController(text: widget.initial == null ? '' : plainAmount(widget.initial!));
-  String? _error;
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final text = _ctrl.text.trim();
-    if (text.isEmpty) return Navigator.of(context).pop(const _SalaryInput(null));
-    final v = parseBrl(text);
-    if (v == null) return setState(() => _error = 'Digite um valor, ex.: 5.000,00');
-    Navigator.of(context).pop(_SalaryInput(v));
-  }
-
-  @override
-  Widget build(BuildContext context) => AppAlert(
-    title: 'Salário líquido mensal',
-    message: 'Vale para todos os meses até você mudar. Deixe em branco para apagar.',
-    content: TextField(
-      key: const Key('salaryField'),
-      controller: _ctrl,
-      autofocus: true,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      style: const TextStyle(fontFeatures: tabular),
-      decoration: InputDecoration(prefixText: 'R\$ ', hintText: '5.000,00', errorText: _error),
-      onSubmitted: (_) => _save(),
-    ),
-    actions: [
-      TextButton(
-        style: grayButton(context),
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Salvar')),
-    ],
-  );
 }

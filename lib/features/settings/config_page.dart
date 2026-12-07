@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/connection_check.dart';
-import '../data/credentials.dart';
-import '../data/pluggy_client.dart';
-import '../features/lock/lock_providers.dart';
-import '../features/settings/config_controller.dart';
-import '../features/settings/credentials_providers.dart';
-import 'design.dart';
-import 'guide.dart';
+import '../../data/connection_check.dart';
+import '../../data/credentials.dart';
+import '../../data/pluggy_client.dart';
+import '../../ui/design.dart';
+import 'config_controller.dart';
+import 'credentials_guide.dart';
+import 'credentials_providers.dart';
+import 'lock_switch.dart';
 
 /// Configuração da Pluggy: credenciais, "Testar conexão" e guia.
 class ConfigPage extends ConsumerStatefulWidget {
@@ -181,47 +181,6 @@ class _ItemCheckRow extends StatelessWidget {
           if (check.error.isNotEmpty) Text(check.error, style: TextStyle(color: c.negative)),
         ],
       ),
-    );
-  }
-}
-
-/// Liga/desliga o bloqueio com biometria/PIN do aparelho.
-class LockSwitch extends ConsumerStatefulWidget {
-  const LockSwitch({super.key});
-
-  @override
-  ConsumerState<LockSwitch> createState() => _LockSwitchState();
-}
-
-class _LockSwitchState extends ConsumerState<LockSwitch> {
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _toggle(bool on) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final error = await ref.read(lockEnabledProvider.notifier).set(on);
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _error = error;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final on = ref.watch(lockEnabledProvider).value ?? false;
-    return ToggleRow(
-      key: const Key('lockSwitch'),
-      icon: Icons.lock_rounded,
-      title: 'Bloquear o app',
-      subtitle: _error ?? 'Pede a biometria ou o PIN do aparelho ao abrir e ao voltar para o app.',
-      error: _error != null,
-      value: on,
-      onChanged: _busy ? null : _toggle,
     );
   }
 }

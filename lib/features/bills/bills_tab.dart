@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/domain.dart';
-import '../features/bills/bills_providers.dart';
-import '../features/transactions/ledger_providers.dart';
-import 'design.dart';
-import 'format.dart';
-import 'widgets.dart';
+import '../../domain/domain.dart';
+import '../../ui/design.dart';
+import '../../ui/format.dart';
+import '../home/tab_list.dart';
+import '../transactions/item_sections.dart';
+import '../transactions/ledger_providers.dart';
+import 'bills_providers.dart';
 
 /// Aba "Faturas": a atual (vence no mês corrente) e a próxima, com os totais de
 /// todos os cartões, o recorte por cartão, o total oficial do banco e os itens.

@@ -85,3 +85,60 @@ class InsetDivider extends StatelessWidget {
     child: Container(height: 0.5, color: context.colors.separator),
   );
 }
+
+/// Linha "rótulo ........ valor" dentro de uma seção, com ação opcional à direita.
+class AmountRow extends StatelessWidget {
+  const AmountRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.trailing,
+    this.valueKey,
+    this.bold = false,
+    this.note,
+  });
+
+  final String label;
+  final String value;
+  final Widget? trailing;
+  final Key? valueKey;
+  final bool bold;
+
+  /// Texto menor abaixo do rótulo (ex.: de onde vem a estimativa).
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final weight = bold ? FontWeight.w600 : FontWeight.w400;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, trailing == null ? 11 : 4, trailing == null ? 16 : 4, trailing == null ? 11 : 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppText.body.copyWith(color: c.label, fontWeight: weight),
+                ),
+                if (note != null && note!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(note!, style: AppText.footnote.copyWith(color: c.labelSecondary)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            key: valueKey,
+            style: AppText.body.copyWith(color: c.label, fontWeight: weight, fontFeatures: tabular),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}

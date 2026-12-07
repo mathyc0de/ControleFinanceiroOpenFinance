@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/domain.dart';
-import '../features/sync/sync_providers.dart';
-import 'design.dart';
-import 'format.dart';
+import '../../domain/domain.dart';
+import '../../ui/design.dart';
+import '../../ui/format.dart';
+import 'sync_providers.dart';
 
 (IconData, Color) syncStatusIcon(BuildContext context, SyncStatus status) => switch (status) {
   SyncStatus.ok => (Icons.check_circle_rounded, context.colors.positive),

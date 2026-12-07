@@ -3,14 +3,14 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/providers.dart';
-import '../features/sync/sync_providers.dart';
-import 'bills_tab.dart';
-import 'config_page.dart';
-import 'design.dart';
-import 'month_tab.dart';
-import 'recurring_page.dart';
-import 'summary_tab.dart';
+import '../../app/providers.dart';
+import '../../ui/design.dart';
+import '../bills/bills_tab.dart';
+import '../month/month_tab.dart';
+import '../recurring/recurrings_page.dart';
+import '../settings/config_page.dart';
+import '../summary/summary_tab.dart';
+import '../sync/sync_providers.dart';
 
 /// Tela principal: abas "Mês atual", "Faturas" e "Resumo" sob uma barra de abas
 /// flutuante. Sincroniza ao abrir; em cada aba, puxar para baixo sincroniza de novo.

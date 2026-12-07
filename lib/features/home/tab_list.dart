@@ -1,0 +1,70 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../ui/design.dart';
+import '../sync/sync_providers.dart';
+import '../sync/sync_status.dart';
+
+/// Lista de uma aba: título grande, a linha do último sync e os avisos no topo;
+/// puxar para baixo sincroniza. Rola por baixo da barra de cima e da de abas.
+class TabList extends ConsumerWidget {
+  const TabList({super.key, required this.title, this.subtitle, required this.children});
+
+  final String title;
+  final Widget? subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pad = MediaQuery.paddingOf(context);
+    return RefreshIndicator(
+      edgeOffset: pad.top,
+      onRefresh: () => ref.read(syncControllerProvider.notifier).sync(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(16, pad.top, 16, pad.bottom + 24),
+        children: [
+          LargeTitle(title, subtitle: subtitle),
+          const SyncStatusLine(),
+          const SyncWarnings(),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// O valor a mostrar numa aba: enquanto recarrega (ex.: depois de marcar "Não contar"),
+/// continua o anterior, para a lista não virar um indicador e voltar ao topo; com erro, nada.
+T? shownValue<T>(AsyncValue<T> value) => value is AsyncError ? null : value.value;
+
+/// Conteúdo de uma aba enquanto carrega, sem dados ou com erro.
+List<Widget> asyncPlaceholder(AsyncValue<Object?> value) => switch (value) {
+  AsyncError(:final error) => [
+    Section(
+      children: [
+        ListTile(
+          leading: const IconTile(Icons.error_outline_rounded, tone: Tone.negative),
+          title: Text('Erro ao ler os dados: $error'),
+        ),
+      ],
+    ),
+  ],
+  AsyncData() => [
+    const Section(
+      children: [
+        ListTile(
+          leading: IconTile(Icons.inbox_rounded, tone: Tone.gray),
+          title: Text('Sem transações ainda.'),
+          subtitle: Text('Puxe a tela para baixo para sincronizar com a Pluggy.'),
+        ),
+      ],
+    ),
+  ],
+  _ => [
+    const Padding(
+      padding: EdgeInsets.all(32),
+      child: Center(child: Spinner()),
+    ),
+  ],
+};

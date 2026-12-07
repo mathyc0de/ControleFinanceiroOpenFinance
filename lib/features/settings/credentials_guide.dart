@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'design.dart';
+import '../../ui/design.dart';
 
 /// Passo a passo para obter as credenciais.
 class CredentialsGuide extends StatelessWidget {
