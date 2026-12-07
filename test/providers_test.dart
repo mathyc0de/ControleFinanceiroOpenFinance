@@ -53,4 +53,34 @@ void main() {
     expect((await txs()).values.map((t) => t.isIgnored), [false, false]);
     expect(await db.ignoredKeys(), isEmpty);
   });
+
+  test('"Mês atual" e "Faturas" acompanham a virada do mês quando a data de hoje é relida', () async {
+    final db2 = AppDatabase(NativeDatabase.memory());
+    var now = DateTime.utc(2026, 11, 30, 20);
+    final c2 = ProviderContainer(
+      overrides: [databaseProvider.overrideWithValue(db2), clockProvider.overrideWithValue(() => now)],
+    );
+    addTearDown(() async {
+      c2.dispose();
+      await db2.close();
+    });
+    await db2.replaceSyncedData(
+      accounts: const [Account(id: 'bank', itemId: 'i', type: accountTypeBank)],
+      transactions: const [
+        Tx(id: 't', accountId: 'bank', accountType: accountTypeBank, dateIso: '2026-11-10T12:00:00Z', amount: -5),
+      ],
+      bills: const [],
+    );
+    final sub = c2.listen(currentMonthProvider, (_, _) {});
+    final bills = c2.listen(billsProvider, (_, _) {});
+    addTearDown(sub.close);
+    addTearDown(bills.close);
+    expect((await c2.read(currentMonthProvider.future))!.month, '2026-11');
+    expect((await c2.read(billsProvider.future))!.first.all.billMonth, '2026-11');
+
+    now = DateTime.utc(2026, 12, 1, 12); // o app ficou em segundo plano até o dia 1º
+    c2.invalidate(todayProvider); // o que a HomePage faz ao voltar ao primeiro plano
+    expect((await c2.read(currentMonthProvider.future))!.month, '2026-12');
+    expect((await c2.read(billsProvider.future))!.first.all.billMonth, '2026-12');
+  });
 }

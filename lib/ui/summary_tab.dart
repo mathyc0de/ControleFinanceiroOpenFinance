@@ -31,7 +31,7 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(localDataProvider);
-    final today = todayLocal(ref.watch(clockProvider)());
+    final today = ref.watch(todayProvider);
     final shown = shownValue(data);
     final view = shown == null ? null : summaryOf(shown, _month, today);
     return TabList(

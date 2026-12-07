@@ -14,7 +14,7 @@ class MonthTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final month = ref.watch(currentMonthProvider);
-    final now = monthOf(todayLocal(ref.watch(clockProvider)()));
+    final now = monthOf(ref.watch(todayProvider));
     return TabList(
       title: 'Mês atual',
       subtitle: Text(longMonthLabel(now)),

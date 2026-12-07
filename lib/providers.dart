@@ -1,6 +1,8 @@
 /// Injeção de dependências (Riverpod). Os testes sobrescrevem estes providers.
 library;
 
+import 'dart:async';
+
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -63,6 +65,18 @@ final syncLogsProvider = FutureProvider<List<SyncResult>>((ref) async {
 
 /// Relógio do app (os testes fixam a data).
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Hoje em Brasília ('YYYY-MM-DD'). As telas do mês e das faturas dependem dele, e não
+/// do relógio lido uma vez: ele vira sozinho à meia-noite e é relido quando o app volta
+/// ao primeiro plano (`HomePage`), para o app aberto há dias não mostrar o mês velho.
+final todayProvider = Provider<String>((ref) {
+  final now = ref.watch(clockProvider)().toUtc();
+  final today = todayLocal(now);
+  final midnight = DateTime.parse('${today}T00:00:00Z').add(const Duration(days: 1)).add(brtOffset);
+  final timer = Timer(midnight.difference(now) + const Duration(seconds: 1), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return today;
+});
 
 /// Tudo o que o aparelho guarda, já classificado com as marcações do usuário.
 class LocalData {
@@ -128,7 +142,7 @@ final currentMonthProvider = FutureProvider<MonthForecast?>((ref) async {
   final data = await ref.watch(localDataProvider.future);
   final salary = await ref.watch(salaryProvider.future);
   if (data.txs.isEmpty) return null;
-  final today = todayLocal(ref.read(clockProvider)());
+  final today = ref.watch(todayProvider);
   return forecastMonth(
     data.withProjected(today),
     data.bills,
@@ -183,7 +197,7 @@ class BillScreen {
 final billsProvider = FutureProvider<List<BillScreen>?>((ref) async {
   final data = await ref.watch(localDataProvider.future);
   if (data.txs.isEmpty) return null;
-  final today = todayLocal(ref.read(clockProvider)());
+  final today = ref.watch(todayProvider);
   final cur = monthOf(today);
   final txs = data.withProjected(today);
   return [
