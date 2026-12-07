@@ -4,7 +4,10 @@ import '../../ui/design.dart';
 
 /// Passo a passo para obter as credenciais.
 class CredentialsGuide extends StatelessWidget {
-  const CredentialsGuide({super.key});
+  const CredentialsGuide({super.key, this.initiallyExpanded = false});
+
+  /// Aberto na primeira vez (ainda sem credenciais).
+  final bool initiallyExpanded;
 
   static const steps = <(String, String)>[
     (
@@ -34,6 +37,7 @@ class CredentialsGuide extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ExpansionTile(
+      initiallyExpanded: initiallyExpanded,
       leading: const IconTile(Icons.help_rounded, tone: Tone.blue),
       title: const Text('Como obter as credenciais'),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

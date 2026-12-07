@@ -8,8 +8,7 @@ import '../../app/providers.dart';
 import '../../ui/design.dart';
 import '../bills/bills_tab.dart';
 import '../month/month_tab.dart';
-import '../recurring/recurrings_page.dart';
-import '../settings/config_page.dart';
+import '../settings/settings_page.dart';
 import '../summary/summary_tab.dart';
 import '../sync/sync_providers.dart';
 
@@ -74,8 +73,6 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
     final c = context.colors;
     final syncing = ref.watch(syncControllerProvider);
     final scrolled = _scrolled[_tab];
-    Widget action(String tooltip, IconData icon, Widget page) =>
-        AppBarAction(tooltip: tooltip, icon: icon, onPressed: () => _open(page));
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
@@ -116,8 +113,11 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
                 child: Text(HomePage.titles[_tab]),
               ),
               actions: [
-                action('Recorrentes', Icons.event_repeat_rounded, const RecurringsPage()),
-                action('Configurar Pluggy', Icons.settings_rounded, const ConfigPage()),
+                AppBarAction(
+                  tooltip: SettingsPage.title,
+                  icon: Icons.settings_rounded,
+                  onPressed: () => _open(const SettingsPage()),
+                ),
                 const SizedBox(width: AppSpace.xs),
               ],
             ),

@@ -62,3 +62,13 @@ void tallScreen(WidgetTester tester) {
 
 /// O texto do `Text` com a chave dada.
 String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(Key(key))).data!;
+
+/// Abre "Ajustes" pelo botão do topo e, se dado, o item com a chave `item`.
+Future<void> openSettings(WidgetTester tester, [String? item]) async {
+  await tester.tap(find.byTooltip('Ajustes'));
+  await tester.pumpAndSettle();
+  if (item != null) {
+    await tester.tap(find.byKey(Key(item)));
+    await tester.pumpAndSettle();
+  }
+}

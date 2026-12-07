@@ -39,7 +39,7 @@ void main() {
     expect(find.byKey(const Key('lockScreen')), findsNothing);
     expect(auth.calls, 0);
 
-    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lockSwitch')));
     await tester.pumpAndSettle();
@@ -60,13 +60,13 @@ void main() {
     await foreground(tester);
     expect(auth.calls, 2);
     expect(find.byKey(const Key('lockScreen')), findsOneWidget);
-    expect(find.text('Configurar Pluggy'), findsNothing); // a tela de baixo some
+    expect(find.text('Ajustes'), findsNothing); // a tela de baixo some
 
     auth.result = true;
     await tester.tap(find.text('Desbloquear'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lockScreen')), findsNothing);
-    expect(find.text('Configurar Pluggy'), findsOneWidget); // volta para onde estava
+    expect(find.text('Ajustes'), findsOneWidget); // volta para onde estava
 
     // desligar não pede autenticação
     await tester.tap(find.byKey(const Key('lockSwitch')));
@@ -125,7 +125,7 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(testApp(store, db: db, auth: auth));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lockSwitch')));
     await tester.pumpAndSettle();
@@ -140,7 +140,7 @@ void main() {
     final auth = FakeAuth();
     await tester.pumpWidget(testApp(store, db: _LockWriteFailsDb(), auth: auth));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Configurar Pluggy'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lockSwitch')));
     await tester.pumpAndSettle();

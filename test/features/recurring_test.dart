@@ -42,8 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     final before = money(textOf(tester, 'billTotal'));
 
-    await tester.tap(find.byTooltip('Recorrentes'));
-    await tester.pumpAndSettle();
+    await openSettings(tester, 'settingsRecurrings');
     expect(find.textContaining('Nenhuma recorrente ainda.'), findsOneWidget);
     await tester.tap(find.text('Nova recorrente'));
     await tester.pumpAndSettle();
@@ -58,7 +57,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Streaming'), findsOneWidget);
     expect(find.text('Cartão Outro · reconhece "streaming"'), findsOneWidget);
-    await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
+    // Recorrentes → Ajustes → tela inicial (o botão "Voltar" vem em português)
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
+    }
     await tester.pumpAndSettle();
 
     // c2 fecha dia 28: a fatura de jan está aberta e a cobrança ainda não veio
@@ -123,8 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(textOf(tester, 'total'), 'R\$\u00a030,00');
 
-    await tester.tap(find.byTooltip('Recorrentes'));
-    await tester.pumpAndSettle();
+    await openSettings(tester, 'settingsRecurrings');
     await tester.tap(find.text('Nova recorrente'));
     await tester.pumpAndSettle();
     await fillRecurring(
@@ -136,7 +138,11 @@ void main() {
     );
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Voltar')); // textos do sistema em português
+    // Recorrentes → Ajustes → tela inicial (o botão "Voltar" vem em português)
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
+    }
     await tester.pumpAndSettle();
 
     expect(find.text('Conta — recorrentes previstas'), findsOneWidget);

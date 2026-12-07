@@ -12,7 +12,6 @@ import '../../ui/format.dart';
 import 'config_controller.dart';
 import 'credentials_guide.dart';
 import 'credentials_providers.dart';
-import 'lock_switch.dart';
 
 /// Configuração da Pluggy: credenciais, "Testar conexão" e guia.
 class ConfigPage extends ConsumerStatefulWidget {
@@ -93,19 +92,43 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
     final saved = ref.watch(credentialsProvider);
     _fill(saved.value);
     final hasSecret = (saved.value?.clientSecret ?? '').isNotEmpty;
+    // primeira abertura: ainda sem credenciais, o app se apresenta e o guia já vem aberto
+    final firstRun = !saved.isLoading && saved.value == null;
+    final c = context.colors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Configurar Pluggy')),
+      appBar: AppBar(title: Text(firstRun ? 'Boas-vindas' : 'Credenciais da Pluggy')),
       body: saved.isLoading
           ? const Center(child: Spinner())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.lg, AppSpace.xxxl),
               children: [
-                const Section(children: [CredentialsGuide()]),
-                const SizedBox(height: 12),
+                if (firstRun)
+                  Padding(
+                    key: const Key('welcome'),
+                    padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.sm, AppSpace.xs, AppSpace.xs),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Quanto ainda dá para gastar no mês?', style: AppText.title2.copyWith(color: c.label)),
+                        const SizedBox(height: AppSpace.sm),
+                        Text(
+                          'O app junta as faturas dos cartões e os gastos da conta dos seus bancos, via Open '
+                          'Finance, e mostra quanto sobra do salário. Os dados vêm do Meu Pluggy e ficam só neste '
+                          'aparelho.',
+                          style: AppText.subheadline.copyWith(color: c.labelSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                Section(children: [CredentialsGuide(initiallyExpanded: firstRun)]),
                 TextField(
                   key: const Key('clientId'),
                   controller: _clientId,
-                  decoration: const InputDecoration(labelText: 'Client ID'),
+                  decoration: const InputDecoration(
+                    labelText: 'Client ID',
+                    hintText: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+                    helperText: 'Da sua aplicação no Dashboard da Pluggy (passo 2).',
+                  ),
                   autocorrect: false,
                 ),
                 const SizedBox(height: 12),
@@ -117,7 +140,9 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                   enableSuggestions: false,
                   decoration: InputDecoration(
                     labelText: 'Client Secret',
-                    helperText: hasSecret ? 'Já salvo. Deixe em branco para manter.' : null,
+                    helperText: hasSecret
+                        ? 'Já salvo. Deixe em branco para manter.'
+                        : 'Junto do Client ID; fica no armazenamento seguro do aparelho.',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -127,7 +152,11 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                   minLines: 2,
                   maxLines: 6,
                   autocorrect: false,
-                  decoration: const InputDecoration(labelText: 'Item IDs (um por banco, um por linha)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Item IDs',
+                    hintText: 'um por banco, um por linha',
+                    helperText: 'Gerados ao autorizar o MeuPluggy na aplicação Demo (passo 3).',
+                  ),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -160,7 +189,6 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     header: 'Conexão',
                     children: [for (final c in _checks!) _ItemCheckRow(c, ref.read(clockProvider)())],
                   ),
-                if (saved.value != null) const Section(header: 'Segurança', children: [LockSwitch()]),
               ],
             ),
     );

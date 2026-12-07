@@ -10,10 +10,13 @@ import '../helpers/test_app.dart';
 
 void main() {
   testWidgets('primeira abertura: configura, testa a conexão e salva', (tester) async {
+    tallScreen(tester); // o guia vem aberto na primeira vez
     final store = MemoryCredentialsStore();
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
-    expect(find.text('Configurar Pluggy'), findsOneWidget);
+    expect(find.text('Boas-vindas'), findsOneWidget);
+    expect(find.byKey(const Key('welcome')), findsOneWidget);
+    expect(find.text('1. Conecte seus bancos no Meu Pluggy'), findsOneWidget); // guia aberto
 
     // validação local
     await tester.tap(find.text('Testar conexão'));
@@ -43,6 +46,7 @@ void main() {
   });
 
   testWidgets('secret errado não é salvo', (tester) async {
+    tallScreen(tester); // o guia vem aberto na primeira vez
     final store = MemoryCredentialsStore();
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
@@ -57,19 +61,22 @@ void main() {
   });
 
   testWidgets('com credenciais salvas abre a tela inicial; o secret não aparece', (tester) async {
+    tallScreen(tester); // o guia vem aberto na primeira vez
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
     expect(find.textContaining('· 1 aviso'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Configurar Pluggy'));
-    await tester.pumpAndSettle();
+    await openSettings(tester, 'settingsCredentials');
+    expect(find.text('Credenciais da Pluggy'), findsWidgets);
+    expect(find.byKey(const Key('welcome')), findsNothing);
     expect(find.text('Já salvo. Deixe em branco para manter.'), findsOneWidget);
     expect(find.text('segredo'), findsNothing);
     expect(find.text(itemA), findsOneWidget);
   });
 
   testWidgets('erro inesperado ao salvar (armazenamento seguro) aparece na tela', (tester) async {
+    tallScreen(tester); // o guia vem aberto na primeira vez
     await tester.pumpWidget(testApp(_FailingStore()));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('clientId')), 'id');
@@ -78,7 +85,7 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Não foi possível concluir'), findsOneWidget);
-    expect(find.text('Configurar Pluggy'), findsOneWidget); // continua na configuração
+    expect(find.byKey(const Key('clientId')), findsOneWidget); // continua na configuração
   });
 }
 
