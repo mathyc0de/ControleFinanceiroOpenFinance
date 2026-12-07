@@ -37,7 +37,7 @@ class SyncResultCard extends StatelessWidget {
         ),
         for (final e in result.errors)
           Padding(
-            padding: const EdgeInsets.fromLTRB(58, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(AppSpace.lg + 30 + AppSpace.md, 0, AppSpace.lg, AppSpace.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -67,7 +67,7 @@ class SyncLogPage extends ConsumerWidget {
       body: switch (logs) {
         AsyncData(value: final l) when l.isEmpty => const Center(child: Text('Nenhuma sincronização ainda.')),
         AsyncData(value: final l) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.xxxl),
           children: [for (final r in l) SyncResultCard(result: r)],
         ),
         AsyncError() => const Center(child: Text('Não foi possível ler o histórico. Feche e abra o app de novo.')),

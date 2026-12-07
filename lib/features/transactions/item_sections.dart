@@ -57,7 +57,7 @@ class PredictedSection extends StatelessWidget {
           leading: const IconTile(Icons.event_repeat_rounded),
           title: r.name,
           subtitle: Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
             child: Wrap(
               spacing: 6,
               runSpacing: 4,

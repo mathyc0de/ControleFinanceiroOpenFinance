@@ -144,14 +144,14 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.xxxl),
         children: [
           TextField(
             key: const Key('recName'),
             controller: _name,
             decoration: const InputDecoration(labelText: 'Nome', hintText: 'ex.: Streaming, Aluguel'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           TextField(
             key: const Key('recAmount'),
             controller: _amount,
@@ -159,17 +159,17 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
             style: const TextStyle(fontFeatures: tabular),
             decoration: const InputDecoration(labelText: 'Valor previsto', prefixText: 'R\$ '),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           DropdownButtonFormField<String>(
             key: const Key('recAccount'),
             initialValue: accounts.any((a) => a.id == _accountId) ? _accountId : null,
             decoration: const InputDecoration(labelText: 'Cartão ou conta'),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             icon: const Icon(Icons.unfold_more_rounded),
             items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(accountLabel(a.type, a.name)))],
             onChanged: (v) => setState(() => _accountId = v),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           TextField(
             key: const Key('recMatch'),
             controller: _match,
@@ -179,7 +179,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
               helperMaxLines: 2,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           if (_accountId != null && isUsableMatchText(_match.text))
             Text(
               matches.isEmpty
@@ -187,14 +187,14 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
                   : 'Reconhece ${plural(matches.length, 'transação', 'transações')}; '
                         'a última em ${shortDate(last!.localDate)}: ${last.description} (${brl(last.value)}).',
               key: const Key('recPreview'),
-              style: Theme.of(context).textTheme.bodySmall,
+              style: AppText.footnote.copyWith(color: context.colors.labelSecondary),
               textAlign: TextAlign.start,
             ),
           if (_error != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Text(_error!, style: AppText.subheadline.copyWith(color: context.colors.negative)),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xxl),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), textStyle: AppText.headline),
             onPressed: _save,

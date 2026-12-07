@@ -312,7 +312,7 @@ class AmountRow extends StatelessWidget {
     return Padding(
       padding: trailing != null
           ? const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.xs, AppSpace.xs)
-          : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 11),
+          : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.row),
       child: Row(
         children: [
           Expanded(
@@ -378,7 +378,12 @@ class AmountTile extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 44 : minTapTarget),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(AppSpace.lg, 11, trailing == null ? AppSpace.lg : AppSpace.sm, 11),
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.row,
+            trailing == null ? AppSpace.lg : AppSpace.sm,
+            AppSpace.row,
+          ),
           child: Row(
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: AppSpace.md)],

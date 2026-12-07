@@ -20,7 +20,6 @@ class CategoryBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final c = context.colors;
     final rows = all.where((r) => r.current.abs() > 0.005).toList();
     final onlyPrevious = all.where((r) => r.current.abs() <= 0.005).toList();
@@ -32,7 +31,7 @@ class CategoryBars extends StatelessWidget {
         for (final (i, r) in rows.indexed)
           Padding(
             key: Key('cat-${r.category}'),
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -45,7 +44,7 @@ class CategoryBars extends StatelessWidget {
                     style: AppText.body.copyWith(color: c.label, fontWeight: FontWeight.w600, fontFeatures: tabular),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
                 LayoutBuilder(
                   builder: (_, box) {
                     final frac = maxValue > 0 && r.current > 0 ? r.current / maxValue : 0.0;
@@ -53,21 +52,24 @@ class CategoryBars extends StatelessWidget {
                       children: [
                         Container(
                           height: 8,
-                          decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(AppRadius.bar)),
                         ),
                         Container(
                           width: box.maxWidth * frac,
                           height: 8,
-                          decoration: BoxDecoration(color: c.chartSpent, borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(
+                            color: c.chartSpent,
+                            borderRadius: BorderRadius.circular(AppRadius.bar),
+                          ),
                         ),
                       ],
                     );
                   },
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   'mês anterior ${brl(r.previous)} · ${_change(r.change)}',
-                  style: text.bodySmall?.copyWith(fontFeatures: tabular),
+                  style: AppText.footnote.copyWith(color: c.labelSecondary, fontFeatures: tabular),
                 ),
               ],
             ),
@@ -79,7 +81,7 @@ class CategoryBars extends StatelessWidget {
             title: Text(
               '${plural(onlyPrevious.length, 'categoria', 'categorias')} '
               'só no mês anterior',
-              style: text.bodyMedium?.copyWith(color: c.labelSecondary),
+              style: AppText.body.copyWith(color: c.labelSecondary),
             ),
             children: [
               for (final r in onlyPrevious)
@@ -88,7 +90,10 @@ class CategoryBars extends StatelessWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(r.category),
-                  trailing: Text('mês anterior ${brl(r.previous)}', style: text.bodySmall),
+                  trailing: Text(
+                    'mês anterior ${brl(r.previous)}',
+                    style: AppText.footnote.copyWith(color: c.labelSecondary, fontFeatures: tabular),
+                  ),
                 ),
             ],
           ),

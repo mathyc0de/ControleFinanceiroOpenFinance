@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
+import 'tokens.dart';
 import 'typography.dart';
 
 /// Tema do app no modo claro ou escuro.
@@ -73,13 +74,16 @@ ThemeData appTheme(Brightness brightness) {
     shape: capsule,
     side: const WidgetStatePropertyAll(BorderSide.none),
     minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpace.lg)),
     iconSize: const WidgetStatePropertyAll(18),
     textStyle: WidgetStatePropertyAll(text ?? AppText.subheadline.copyWith(fontWeight: FontWeight.w600)),
     splashFactory: NoSplash.splashFactory,
   );
   // borda "underline" sem traço: o rótulo fica dentro do campo preenchido, não sobre a borda
-  final fieldBorder = UnderlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none);
+  final fieldBorder = UnderlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadius.md),
+    borderSide: BorderSide.none,
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -118,10 +122,10 @@ ThemeData appTheme(Brightness brightness) {
       margin: EdgeInsets.zero,
       surfaceTintColor: const Color(0x00000000),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
     ),
     listTileTheme: ListTileThemeData(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
       minVerticalPadding: 11,
       minTileHeight: 44,
       minLeadingWidth: 30,
@@ -136,7 +140,7 @@ ThemeData appTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(style: button(c.accentFill, c.accent)),
     textButtonTheme: TextButtonThemeData(
       style: button(const Color(0x00000000), c.accent, text: AppText.body).copyWith(
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: AppSpace.sm)),
         minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
       ),
     ),
@@ -153,11 +157,11 @@ ThemeData appTheme(Brightness brightness) {
       backgroundColor: brightness == Brightness.dark ? c.bgTertiary : c.bgElevated,
       surfaceTintColor: const Color(0x00000000),
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
       titleTextStyle: on(AppText.headline, c.label),
       contentTextStyle: on(AppText.footnote, c.labelSecondary),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      actionsPadding: const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xxxl + AppSpace.xs, vertical: AppSpace.xxl),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.bgGrouped,
@@ -168,7 +172,7 @@ ThemeData appTheme(Brightness brightness) {
       showDragHandle: true,
       dragHandleColor: c.labelTertiary.withValues(alpha: 0.5),
       dragHandleSize: const Size(36, 5),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl))),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -179,7 +183,7 @@ ThemeData appTheme(Brightness brightness) {
       focusedBorder: fieldBorder,
       errorBorder: fieldBorder,
       focusedErrorBorder: fieldBorder,
-      contentPadding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      contentPadding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm + AppSpace.xxs),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: on(AppText.subheadline, c.labelSecondary),
       floatingLabelStyle: on(AppText.footnote, c.labelSecondary),
@@ -201,14 +205,14 @@ ThemeData appTheme(Brightness brightness) {
       contentTextStyle: AppText.subheadline.copyWith(color: const Color(0xFFFFFFFF)),
       // o fundo do aviso é escuro nos dois temas: o destaque claro tem contraste
       actionTextColor: AppColors.dark.accent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
       elevation: 0,
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: c.bgElevated,
       surfaceTintColor: const Color(0x00000000),
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
       textStyle: on(AppText.body, c.label),
     ),
     expansionTileTheme: ExpansionTileThemeData(
@@ -220,7 +224,10 @@ ThemeData appTheme(Brightness brightness) {
       collapsedTextColor: c.label,
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: c.label.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: c.label.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
       textStyle: AppText.footnote.copyWith(color: c.bgElevated),
     ),
   );

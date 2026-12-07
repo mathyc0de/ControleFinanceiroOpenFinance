@@ -44,7 +44,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
     ];
     return [
       Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
         child: Segmented(
           segments: [
             for (final (i, s) in list.indexed)

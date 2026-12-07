@@ -21,7 +21,7 @@ class LargeTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 4),
+      padding: const EdgeInsets.only(top: AppSpace.xxs, bottom: AppSpace.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -82,27 +82,27 @@ class GlassTabBar extends StatelessWidget {
   Widget _bar(AppColors c) {
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.only(bottom: 8),
+      minimum: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, AppSpace.sm),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: BorderRadius.circular(AppRadius.capsule),
                 boxShadow: [BoxShadow(color: c.glassShadow, blurRadius: 24, offset: const Offset(0, 8))],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: BorderRadius.circular(AppRadius.capsule),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(AppSpace.xs),
                     decoration: BoxDecoration(
                       color: c.materialBar,
-                      borderRadius: BorderRadius.circular(32),
+                      borderRadius: BorderRadius.circular(AppRadius.capsule),
                       border: Border.all(color: c.separator.withValues(alpha: 0.15), width: 0.5),
                     ),
                     child: Row(
@@ -135,7 +135,7 @@ class GlassTabBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
           decoration: BoxDecoration(
             color: on ? c.fillSecondary : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(AppRadius.capsule),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -187,11 +187,11 @@ class NoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 4),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      margin: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
+      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.sm),
       decoration: BoxDecoration(
         color: negative ? c.negativeFill : c.warningFill,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -199,13 +199,13 @@ class NoticeBanner extends StatelessWidget {
           Row(
             children: [
               Icon(icon, size: 22, color: negative ? c.negative : c.warning),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(title, style: AppText.headline.copyWith(color: c.label)),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           DefaultTextStyle.merge(
             style: AppText.subheadline.copyWith(color: c.label),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),

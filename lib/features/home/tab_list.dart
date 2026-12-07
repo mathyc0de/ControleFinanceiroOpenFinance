@@ -22,7 +22,7 @@ class TabList extends ConsumerWidget {
       onRefresh: () => ref.read(syncControllerProvider.notifier).sync(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(16, pad.top, 16, pad.bottom + 24),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, pad.top, AppSpace.lg, pad.bottom + AppSpace.xxl),
         children: [
           LargeTitle(title, subtitle: subtitle),
           const SyncStatusLine(),
@@ -54,7 +54,7 @@ List<Widget> asyncPlaceholder(AsyncValue<Object?> value) => switch (value) {
   AsyncData() => [const _NoData()],
   _ => [
     const Padding(
-      padding: EdgeInsets.all(32),
+      padding: EdgeInsets.all(AppSpace.xxxl),
       child: Center(child: Spinner()),
     ),
   ],

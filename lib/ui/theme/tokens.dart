@@ -12,6 +12,9 @@ abstract final class AppSpace {
   static const double xl = 20;
   static const double xxl = 24;
   static const double xxxl = 32;
+
+  /// Margem vertical de uma linha de lista (a do iOS: 11 + 22 de texto + 11 = 44).
+  static const double row = 11;
 }
 
 /// Raios de canto.
@@ -30,6 +33,9 @@ abstract final class AppRadius {
 
   /// Alertas e folhas.
   static const double xl = 28;
+
+  /// Cápsula: o canto vira meia altura (selos, barra de abas, pontos de legenda).
+  static const double capsule = 999;
 }
 
 /// Alvo de toque mínimo (Material: 48 dp).

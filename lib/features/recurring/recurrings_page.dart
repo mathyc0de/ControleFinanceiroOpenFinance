@@ -28,10 +28,10 @@ class RecurringsPage extends ConsumerWidget {
       ),
       body: switch (data) {
         AsyncData(value: final d) when d.recurrings.isEmpty => ListView(
-          padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpace.xxxl, AppSpace.xxxl + AppSpace.lg, AppSpace.xxxl, AppSpace.xxxl),
           children: [
             const Center(child: IconTile(Icons.event_repeat_rounded)),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             Text(
               'Nenhuma recorrente ainda.\n\n'
               'Uma recorrente (assinatura, aluguel, plano) entra prevista na fatura aberta do cartão '
@@ -40,7 +40,7 @@ class RecurringsPage extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: AppText.subheadline.copyWith(color: c.labelSecondary),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpace.xxl),
             Center(
               child: OutlinedButton.icon(
                 onPressed: () => openRecurringForm(context),
@@ -51,7 +51,7 @@ class RecurringsPage extends ConsumerWidget {
           ],
         ),
         AsyncData(value: final d) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.xxxl),
           children: [
             Section(
               footer: 'A cobrança real substitui a prevista quando chega.',

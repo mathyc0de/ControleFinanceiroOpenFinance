@@ -131,7 +131,7 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                   ),
                   autocorrect: false,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 TextField(
                   key: const Key('clientSecret'),
                   controller: _secret,
@@ -145,7 +145,7 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                         : 'Junto do Client ID; fica no armazenamento seguro do aparelho.',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 TextField(
                   key: const Key('itemIds'),
                   controller: _items,
@@ -158,7 +158,7 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     helperText: 'Gerados ao autorizar o MeuPluggy na aplicação Demo (passo 3).',
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 Row(
                   children: [
                     Expanded(
@@ -168,7 +168,7 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                         label: const Text('Testar conexão'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpace.md),
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _busy ? null : _save,
@@ -178,10 +178,14 @@ class _ConfigPageState extends ConsumerState<ConfigPage> {
                     ),
                   ],
                 ),
-                if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: Spinner()),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: AppSpace.lg),
+                    child: Spinner(),
+                  ),
                 if (_error != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+                    padding: const EdgeInsets.fromLTRB(AppSpace.xs, AppSpace.lg, AppSpace.xs, 0),
                     child: Text(_error!, style: AppText.subheadline.copyWith(color: context.colors.negative)),
                   ),
                 if (_checks != null)

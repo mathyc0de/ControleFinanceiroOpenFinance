@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
 enum Tone { accent, blue, positive, warning, negative, gray }
@@ -29,7 +30,7 @@ class IconTile extends StatelessWidget {
     return Container(
       width: 30,
       height: 30,
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.sm)),
       child: Icon(icon, size: 19, color: fg),
     );
   }
@@ -53,8 +54,8 @@ class Pill extends StatelessWidget {
     };
     return Container(
       height: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.capsule)),
       child: Center(
         widthFactor: 1,
         child: Text(

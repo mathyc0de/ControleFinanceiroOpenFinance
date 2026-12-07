@@ -123,32 +123,32 @@ class _LockScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
+            padding: const EdgeInsets.fromLTRB(AppSpace.xxxl, AppSpace.xxxl, AppSpace.xxxl, AppSpace.xxl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const _LockGlyph(),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpace.xl),
                 Text(
                   'Controle Financeiro bloqueado',
                   style: AppText.title2.copyWith(color: c.label),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   'Use a biometria ou o PIN do aparelho.',
                   style: AppText.subheadline.copyWith(color: c.labelSecondary),
                   textAlign: TextAlign.center,
                 ),
                 if (error != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
                   Text(
                     error!,
                     style: AppText.subheadline.copyWith(color: c.negative),
                     textAlign: TextAlign.center,
                   ),
                 ],
-                const SizedBox(height: 32),
+                const SizedBox(height: AppSpace.xxxl),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(220, 50), textStyle: AppText.headline),
                   onPressed: busy ? null : onUnlock,

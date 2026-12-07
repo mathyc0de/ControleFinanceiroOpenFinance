@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
 /// Alerta no estilo do iOS: título centrado, mensagem e dois botões lado a lado.
@@ -19,8 +20,8 @@ class AppAlert extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return AlertDialog(
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      titlePadding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, 0),
+      contentPadding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xs, AppSpace.xl, 0),
       title: Text(title, textAlign: TextAlign.center),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -32,14 +33,17 @@ class AppAlert extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppText.footnote.copyWith(color: c.labelSecondary),
             ),
-          if (content != null) ...[const SizedBox(height: 12), content!],
+          if (content != null) ...[const SizedBox(height: AppSpace.md), content!],
         ],
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      actionsPadding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.xl),
       actions: [
         Row(
           children: [
-            for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: a)],
+            for (final (i, a) in actions.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpace.sm),
+              Expanded(child: a),
+            ],
           ],
         ),
       ],

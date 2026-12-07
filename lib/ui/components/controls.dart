@@ -41,23 +41,23 @@ class ToggleRow extends StatelessWidget {
     return InkWell(
       onTap: enabled ? () => onChanged!(!value) : null,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.row),
         child: Row(
           children: [
-            if (icon != null) ...[IconTile(icon!, tone: tone), const SizedBox(width: 12)],
+            if (icon != null) ...[IconTile(icon!, tone: tone), const SizedBox(width: AppSpace.md)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: AppText.body.copyWith(color: c.label)),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpace.xxs),
                     Text(subtitle!, style: AppText.footnote.copyWith(color: error ? c.negative : c.labelSecondary)),
                   ],
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             CupertinoSwitch(value: value, onChanged: onChanged, activeTrackColor: c.accent, inactiveTrackColor: c.fill),
           ],
         ),
@@ -119,7 +119,7 @@ class Segmented extends StatelessWidget {
                           onTap: () => onChanged(i),
                           child: Center(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                               child: Text(
                                 s,
                                 maxLines: 1,

@@ -35,21 +35,23 @@ class CredentialsGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ExpansionTile(
       initiallyExpanded: initiallyExpanded,
       leading: const IconTile(Icons.help_rounded, tone: Tone.blue),
       title: const Text('Como obter as credenciais'),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      childrenPadding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.lg),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (title, body) in steps) ...[
           Text(title, style: AppText.headline.copyWith(color: context.colors.label)),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpace.xs),
           SelectableText(body, style: AppText.subheadline.copyWith(color: context.colors.labelSecondary)),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
         ],
-        Text('O Meu Pluggy atualiza os dados dos bancos cerca de 1 vez por dia.', style: theme.textTheme.bodySmall),
+        Text(
+          'O Meu Pluggy atualiza os dados dos bancos cerca de 1 vez por dia.',
+          style: AppText.footnote.copyWith(color: context.colors.labelSecondary),
+        ),
       ],
     );
   }

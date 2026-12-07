@@ -25,13 +25,13 @@ class TransactionSheet extends ConsumerWidget {
         : 'Vale só para este item.';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, 0, AppSpace.lg, AppSpace.sm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -40,7 +40,7 @@ class TransactionSheet extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(t.description, style: AppText.title3.copyWith(color: c.label)),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           [shortDate(t.localDate), ?installmentLabel(t), t.categoryPt].join(' · '),
                           style: AppText.subheadline.copyWith(color: c.labelSecondary),
@@ -48,7 +48,7 @@ class TransactionSheet extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpace.md),
                   Text(
                     brl(t.value),
                     style: AppText.title3.copyWith(color: c.label, fontFeatures: tabular),

@@ -30,7 +30,7 @@ class ItemTile extends StatelessWidget {
       title: t.description,
       titleStyle: strike,
       subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: AppSpace.xxs),
         child: Wrap(
           spacing: 6,
           runSpacing: 4,

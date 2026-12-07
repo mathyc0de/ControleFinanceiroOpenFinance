@@ -58,7 +58,7 @@ class SeriesChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 8, bottom: 8),
+          padding: const EdgeInsets.only(left: AppSpace.sm, bottom: AppSpace.sm),
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 16,
@@ -126,7 +126,7 @@ class SeriesChart extends StatelessWidget {
                     fitInsideVertically: true,
                     maxContentWidth: 180,
                     getTooltipColor: (_) => Theme.of(context).colorScheme.inverseSurface,
-                    tooltipBorderRadius: BorderRadius.circular(12),
+                    tooltipBorderRadius: BorderRadius.circular(AppRadius.md),
                     getTooltipItems: (spots) => [
                       for (final s in spots)
                         LineTooltipItem(
@@ -147,7 +147,7 @@ class SeriesChart extends StatelessWidget {
         ),
         ExpansionTile(
           key: const Key('seriesTable'),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+          tilePadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
           title: const Text('Ver tabela'),
           children: [
             Table(
@@ -170,7 +170,7 @@ class SeriesChart extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
           ],
         ),
       ],
@@ -183,15 +183,15 @@ class SeriesChart extends StatelessWidget {
       Container(
         width: 12,
         height: 12,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(AppRadius.capsule)),
       ),
-      const SizedBox(width: 6),
+      const SizedBox(width: AppSpace.sm),
       Text(label, style: AppText.footnote.copyWith(color: c.labelSecondary)),
     ],
   );
 
   static Widget _cell(String s, TextStyle style, {bool right = false}) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
     child: Text(s, style: style, textAlign: right ? TextAlign.right : TextAlign.left),
   );
 }

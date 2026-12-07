@@ -67,14 +67,14 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
     final c = context.colors;
     final cards = {for (final c in v.checks) c.accountId};
     return [
-      const SizedBox(height: 8),
+      const SizedBox(height: AppSpace.sm),
       KpiCard(
         v.month == monthOf(today) ? 'Consumo em ${monthName(v.month)} até hoje' : 'Consumo em ${monthName(v.month)}',
         v.spent,
         valueKey: const Key('kpiSpent'),
         lead: true,
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: AppSpace.sm),
       IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,13 +86,13 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                 valueKey: const Key('kpiPrevious'),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Expanded(child: KpiCard('Entradas', v.income, valueKey: const Key('kpiIncome'))),
           ],
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, 0),
         child: Text(
           'Pela data de cada compra. O "Gastos do mês" da aba Mês atual conta o cartão pela fatura '
           'que vence no mês, por isso os valores diferem.',
@@ -132,7 +132,12 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
       Section(
         header: 'Gastos × entradas',
         note: 'até 12 meses, desde o primeiro com dados',
-        children: [Padding(padding: const EdgeInsets.fromLTRB(8, 16, 16, 0), child: SeriesChart(v.series))],
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.lg, AppSpace.lg, 0),
+            child: SeriesChart(v.series),
+          ),
+        ],
       ),
       Section(
         header: 'Conferência das faturas',
