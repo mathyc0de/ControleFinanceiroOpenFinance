@@ -243,13 +243,16 @@ class AppDatabase extends _$AppDatabase {
 
   /// Grava o resultado de um sync numa transação só: as contas são mescladas por id,
   /// e as transações e faturas (já mescladas por `mergeTransactions`/`mergeBills`)
-  /// substituem as guardadas. Marcações, recorrentes e orçamentos não mudam.
+  /// substituem as guardadas. `removedAccountIds` são contas de bancos que saíram da
+  /// configuração: são apagadas. Marcações, recorrentes e orçamentos não mudam.
   Future<void> replaceSyncedData({
     required List<Account> accounts,
     required List<Tx> transactions,
     required List<Bill> bills,
+    Set<String> removedAccountIds = const {},
   }) => transaction(() async {
     await batch((b) {
+      if (removedAccountIds.isNotEmpty) b.deleteWhere(this.accounts, (a) => a.id.isIn(removedAccountIds));
       b.insertAllOnConflictUpdate(this.accounts, accounts.map(_accountRow));
       b.deleteAll(this.transactions);
       b.insertAll(this.transactions, transactions.map(_txRow));

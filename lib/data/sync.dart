@@ -2,6 +2,8 @@
 ///
 /// - Um banco ou uma conta com erro não derruba os outros; o que falhou não é apagado
 ///   (o merge só remove pendentes das contas que sincronizaram agora).
+/// - Um banco que saiu da configuração (`itemIds`) tem os dados apagados no próximo
+///   sync que gravar alguma coisa; as marcações do usuário ficam.
 /// - Avisos dos bancos (`itemWarnings`/`accountWarnings`) entram no resultado e no log.
 /// - Toda execução vai para o log de sync, inclusive as que falham.
 library;
@@ -158,10 +160,23 @@ class SyncService {
       if (accounts.isNotEmpty) {
         // um dado inesperado na gravação não pode escapar sem log: a execução vira erro
         try {
+          // bancos que saíram da configuração deixam de contar: as contas, transações e
+          // faturas deles saem (só aqui, com um sync que gravou dados)
+          final removed = {
+            for (final a in await db.allAccounts())
+              if (!creds.itemIds.contains(a.itemId) && !synced.contains(a.id)) a.id,
+          };
           await db.replaceSyncedData(
             accounts: accounts,
-            transactions: mergeTransactions(await db.allTransactions(), fetched, synced),
-            bills: mergeBills(await db.allBills(), bills),
+            transactions: [
+              for (final t in mergeTransactions(await db.allTransactions(), fetched, synced))
+                if (!removed.contains(t.accountId)) t,
+            ],
+            bills: [
+              for (final b in mergeBills(await db.allBills(), bills))
+                if (!removed.contains(b.accountId)) b,
+            ],
+            removedAccountIds: removed,
           );
         } catch (e) {
           errors.add('Não foi possível gravar os dados no aparelho: $e');

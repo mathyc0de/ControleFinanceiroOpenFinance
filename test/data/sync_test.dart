@@ -237,6 +237,28 @@ void main() {
     expect(after['outra']!.isIgnored, isFalse); // à vista: só o item marcado
   });
 
+  test('banco tirado da configuração deixa de contar; as marcações dos outros ficam', () async {
+    fake.txs['contaA'] = [tx('a1', '2026-12-01', -30)];
+    fake.txs['cartaoA'] = [tx('c1', '2026-11-20', 50, bill: '2026-12')];
+    fake.txs['contaB'] = [tx('b1', '2026-12-02', -10)];
+    await sync.run(creds);
+    await db.setIgnored('id:a1', true);
+    await db.setIgnored('id:b1', true);
+
+    // só o banco A continua, mas ele está fora do ar: nada é apagado ainda
+    fake.failing.add(itemA);
+    final failed = await sync.run(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    expect(failed.status, SyncStatus.error);
+    expect((await db.allAccounts()).map((a) => a.id), contains('contaB'));
+
+    fake.failing.clear();
+    final r = await sync.run(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
+    expect(r.status, SyncStatus.ok);
+    expect((await db.allTransactions()).map((t) => t.accountId).toSet(), {'contaA', 'cartaoA'});
+    expect((await db.allAccounts()).map((a) => a.id).toSet(), {'contaA', 'cartaoA'});
+    expect(await db.ignoredKeys(), containsAll(['id:a1']));
+  });
+
   test('faturas mescladas por id: as antigas ficam, a atual é atualizada', () async {
     Map<String, Object?> bill(String id, String due, num total) => {
       'id': id,
@@ -366,5 +388,6 @@ class _FailingWriteDb extends AppDatabase {
     required List<Account> accounts,
     required List<Tx> transactions,
     required List<Bill> bills,
+    Set<String> removedAccountIds = const {},
   }) async => throw StateError('disco cheio');
 }
