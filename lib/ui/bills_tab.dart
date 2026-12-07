@@ -1,18 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/connection_check.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';
+import 'format.dart';
 import 'widgets.dart';
-
-/// "fechada em 01/12" / "aberta, fecha em 28/12" (vazio sem ciclo conhecido).
-String billStatus(BillView b) => b.closed
-    ? 'fechada em ${shortDate(b.closeDate)}'
-    : b.closeDate.isNotEmpty
-    ? 'aberta, fecha em ${shortDate(b.closeDate)}'
-    : '';
 
 /// Aba "Faturas": a atual (vence no mês corrente) e a próxima, com os totais de
 /// todos os cartões, o recorte por cartão, o total oficial do banco e os itens.

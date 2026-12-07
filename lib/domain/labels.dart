@@ -1,0 +1,26 @@
+/// Nomes curtos de bancos e contas para listas, avisos e o log.
+library;
+
+import 'models.dart';
+
+/// O nome sem o sufixo " - ..." ("Banco Exemplo S.A. - IP" → "Banco Exemplo S.A.").
+String shortName(String name) => name.split(' - ').first.trim();
+
+/// "Cartão · Nome" / "Conta · Nome" (nome curto, até 24 caracteres).
+String accountLabel(String type, String name) {
+  var short = shortName(name);
+  if (short.length > 24) short = '${short.substring(0, 23)}…';
+  return '${type == accountTypeCredit ? 'Cartão' : 'Conta'}${short.isNotEmpty ? ' · $short' : ''}';
+}
+
+/// Nome do banco para avisos: o da conta corrente (o do cartão costuma ser o produto,
+/// ex. "Platinum"), senão o de qualquer conta, senão o do conector, senão o início do itemId.
+String bankLabel(String itemId, PluggyItem? item, List<Account> accounts) {
+  final named = accounts.where((a) => a.name.isNotEmpty).toList();
+  final bank = named.where((a) => a.type == accountTypeBank);
+  final acc = bank.isNotEmpty ? bank.first : (named.isNotEmpty ? named.first : null);
+  if (acc != null) return shortName(acc.name);
+  final conn = item?.connectorName ?? '';
+  if (conn.isNotEmpty && conn != 'MeuPluggy') return conn;
+  return 'Banco ${itemId.length > 8 ? itemId.substring(0, 8) : itemId}…';
+}

@@ -4,13 +4,6 @@ library;
 import '../domain/domain.dart';
 import 'pluggy_client.dart';
 
-/// "Cartão · Nome" / "Conta · Nome" (nome curto, sem o sufixo " - ...").
-String accountLabel(String type, String name) {
-  var short = name.split(' - ').first.trim();
-  if (short.length > 24) short = '${short.substring(0, 23)}…';
-  return '${type == accountTypeCredit ? 'Cartão' : 'Conta'}${short.isNotEmpty ? ' · $short' : ''}';
-}
-
 class ItemCheck {
   const ItemCheck({
     required this.itemId,

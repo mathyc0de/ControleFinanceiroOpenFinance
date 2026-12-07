@@ -1,25 +1,12 @@
 /// Avisos de sync: bancos sem dados, consentimento vencido, cartões sem lançamentos.
 library;
 
+import 'dates.dart';
 import 'models.dart';
 import 'money.dart';
 
 /// Dias sem atualização no Meu Pluggy a partir dos quais o banco é dado como parado.
 const int itemStaleDays = 3;
-
-/// Nome do banco para avisos: o da conta corrente (o do cartão costuma ser o produto,
-/// ex. "Platinum"), senão o de qualquer conta, senão o do conector, senão o início do itemId.
-String bankLabel(String itemId, PluggyItem? item, List<Account> accounts) {
-  final named = accounts.where((a) => a.name.isNotEmpty).toList();
-  final bank = named.where((a) => a.type == accountTypeBank);
-  final acc = bank.isNotEmpty ? bank.first : (named.isNotEmpty ? named.first : null);
-  if (acc != null) return acc.name.split(' - ').first.trim();
-  final conn = item?.connectorName ?? '';
-  if (conn.isNotEmpty && conn != 'MeuPluggy') return conn;
-  return 'Banco ${itemId.length > 8 ? itemId.substring(0, 8) : itemId}…';
-}
-
-String _day(String iso) => iso.length >= 10 ? iso.substring(0, 10) : iso;
 
 /// Problemas de um item que deixariam o banco sem dados (ou com dados velhos) sem
 /// nenhum erro de HTTP: status ruim, última atualização falhou, nenhuma conta
@@ -38,7 +25,7 @@ List<String> itemWarnings(PluggyItem item, int accountCount, DateTime now) {
   }
   final consent = DateTime.tryParse(item.consentExpiresAt);
   if (consent != null && consent.isBefore(now)) {
-    out.add('o consentimento venceu em ${_day(item.consentExpiresAt)}; renove no Meu Pluggy');
+    out.add('o consentimento venceu em ${isoDay(item.consentExpiresAt)}; renove no Meu Pluggy');
   }
   if (accountCount == 0) {
     out.add('nenhuma conta compartilhada; confira no Meu Pluggy se o banco está conectado e autorizado');
@@ -47,7 +34,7 @@ List<String> itemWarnings(PluggyItem item, int accountCount, DateTime now) {
   if (updated != null && status == 'UPDATED') {
     final days = now.difference(updated).inMilliseconds / Duration.millisecondsPerDay;
     if (days > itemStaleDays) {
-      out.add('sem atualização no Meu Pluggy desde ${_day(item.lastUpdatedAt)}');
+      out.add('sem atualização no Meu Pluggy desde ${isoDay(item.lastUpdatedAt)}');
     }
   }
   return out;

@@ -8,6 +8,7 @@ export 'cycles.dart';
 export 'dates.dart';
 export 'forecast.dart';
 export 'installments.dart';
+export 'labels.dart';
 export 'merge.dart';
 export 'models.dart';
 export 'money.dart';

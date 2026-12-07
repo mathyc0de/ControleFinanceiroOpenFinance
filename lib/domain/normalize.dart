@@ -1,6 +1,7 @@
 /// JSON da API da Pluggy -> modelos do domínio.
 library;
 
+import 'dates.dart';
 import 'models.dart';
 
 typedef Json = Map<String, Object?>;
@@ -26,10 +27,7 @@ int? _intOrNull(Object? v) {
 
 Json _obj(Object? v) => v is Map ? v.cast<String, Object?>() : const {};
 
-String _day(Object? v) {
-  final s = _str(v);
-  return s.length >= 10 ? s.substring(0, 10) : s;
-}
+String _day(Object? v) => isoDay(_str(v));
 
 /// Favorecido: o estabelecimento, senão o que vem depois de "|" na descrição
 /// (ex.: "Transferência enviada pelo Pix|FULANO"), senão a descrição.

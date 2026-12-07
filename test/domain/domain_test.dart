@@ -484,6 +484,19 @@ void main() {
     expect(bankLabel(id, const PluggyItem(connectorName: 'Banco Y'), []), 'Banco Y');
   });
 
+  test('rótulo da conta: tipo e nome curto', () {
+    expect(shortName('Banco Exemplo S.A. - IP'), 'Banco Exemplo S.A.');
+    expect(accountLabel('BANK', 'Banco Exemplo - IP'), 'Conta · Banco Exemplo');
+    expect(accountLabel('CREDIT', 'Cartão Exemplo Gold Internacional Plus'), 'Cartão · Cartão Exemplo Gold Int…');
+    expect(accountLabel('CREDIT', ''), 'Cartão');
+  });
+
+  test('dia de um instante ISO', () {
+    expect(isoDay('2026-12-04T10:00:00.000Z'), '2026-12-04');
+    expect(isoDay('2026-12'), '2026-12');
+    expect(isoDay(''), '');
+  });
+
   test('mescla atualiza, mantém o histórico e remove pendentes que sumiram', () {
     Tx r(String id, String acc, String status, String date, double amount) =>
         Tx(id: id, accountId: acc, accountType: 'BANK', status: status, dateIso: date, amount: amount);

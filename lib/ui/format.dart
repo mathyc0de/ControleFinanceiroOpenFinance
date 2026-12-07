@@ -1,0 +1,47 @@
+/// Textos curtos das telas: datas, valores e estados.
+library;
+
+import '../domain/domain.dart';
+
+/// "13/12" a partir de 'YYYY-MM-DD' (vazio se não houver data).
+String shortDate(String d) => d.length >= 10 ? '${d.substring(8, 10)}/${d.substring(5, 7)}' : '';
+
+/// "dezembro de 2026" a partir de 'YYYY-MM'.
+String longMonthLabel(String month) {
+  const names = [
+    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', //
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  ];
+  return '${names[int.parse(month.substring(5, 7)) - 1]} de ${month.substring(0, 4)}';
+}
+
+/// "04/12/2026 18:30" no horário do aparelho.
+String shortDateTime(DateTime d) {
+  final l = d.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
+}
+
+/// "1.234,56": o valor em reais sem o "R$ ", para um campo com o prefixo fixo.
+String plainAmount(double v) => brl(v).replaceFirst(r'R$ ', '');
+
+/// "1,2 mil", "15 mil", "800" (eixo do gráfico, em reais).
+String compactBrl(double v) {
+  final a = v.abs();
+  if (a < 1000) return '${v.round()}';
+  final k = v / 1000;
+  return '${(a >= 10000 ? k.toStringAsFixed(0) : k.toStringAsFixed(1)).replaceAll('.', ',')} mil';
+}
+
+/// "fechada em 01/12" / "aberta, fecha em 28/12" (vazio sem ciclo conhecido).
+String billStatus(BillView b) => b.closed
+    ? 'fechada em ${shortDate(b.closeDate)}'
+    : b.closeDate.isNotEmpty
+    ? 'aberta, fecha em ${shortDate(b.closeDate)}'
+    : '';
+
+/// "parcela 2/10" (null se não for parcelada).
+String? installmentLabel(ClassifiedTx t) {
+  final n = t.tx.installmentNumber;
+  return n != null && t.isInstallment ? 'parcela $n/${t.tx.totalInstallments ?? '?'}' : null;
+}

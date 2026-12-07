@@ -190,8 +190,7 @@ class AppDatabase extends _$AppDatabase {
     final base = baseDescription(t.description).toLowerCase();
     final total = t.totalInstallments?.toString() ?? '';
     if (t.purchaseDate.isNotEmpty) {
-      final pd = t.purchaseDate.length >= 10 ? t.purchaseDate.substring(0, 10) : t.purchaseDate;
-      return [t.accountId, pd, total, base].join('|');
+      return [t.accountId, isoDay(t.purchaseDate), total, base].join('|');
     }
     return [t.accountId, base, total, t.amount.abs().round()].join('|');
   }

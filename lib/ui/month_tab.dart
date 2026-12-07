@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';
+import 'format.dart';
 import 'widgets.dart';
 
 /// Aba "Mês atual": salário, gastos do mês, "Resta no mês", o detalhamento e os itens
@@ -155,9 +156,7 @@ class _SalaryDialog extends StatefulWidget {
 }
 
 class _SalaryDialogState extends State<_SalaryDialog> {
-  late final _ctrl = TextEditingController(
-    text: widget.initial == null ? '' : brl(widget.initial!).replaceFirst('R\$ ', ''),
-  );
+  late final _ctrl = TextEditingController(text: widget.initial == null ? '' : plainAmount(widget.initial!));
   String? _error;
 
   @override

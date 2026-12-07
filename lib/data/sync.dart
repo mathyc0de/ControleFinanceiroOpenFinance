@@ -13,7 +13,6 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 
 import '../domain/domain.dart';
-import 'connection_check.dart';
 import 'credentials.dart';
 import 'db.dart';
 import 'pluggy_client.dart';

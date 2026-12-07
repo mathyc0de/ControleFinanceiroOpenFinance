@@ -27,6 +27,9 @@ String todayLocal([DateTime? now]) => _ymd((now ?? DateTime.now()).toUtc().subtr
 
 String monthOf(String date) => date.substring(0, 7);
 
+/// O dia ('YYYY-MM-DD') do começo de um instante ISO; um texto mais curto fica como está.
+String isoDay(String iso) => iso.length >= 10 ? iso.substring(0, 10) : iso;
+
 final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
 /// 'YYYY-MM-DD' de um dia que existe ('2026-02-30' e '' não são).

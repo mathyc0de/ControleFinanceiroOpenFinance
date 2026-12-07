@@ -2,19 +2,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/connection_check.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';
+import 'format.dart';
 import 'widgets.dart';
-
-/// "1,2 mil", "15 mil", "800" (eixo do gráfico, em reais).
-String compactBrl(double v) {
-  final a = v.abs();
-  if (a < 1000) return '${v.round()}';
-  final k = v / 1000;
-  return '${(a >= 10000 ? k.toStringAsFixed(0) : k.toStringAsFixed(1)).replaceAll('.', ',')} mil';
-}
 
 /// Aba "Resumo": gasto por categoria × mês anterior, maiores favorecidos, série de
 /// 12 meses e conferência das faturas, para o mês escolhido.

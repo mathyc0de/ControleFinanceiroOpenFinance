@@ -6,25 +6,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/connection_check.dart';
 import '../data/sync.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';
+import 'format.dart';
 import 'recurring_page.dart';
 import 'sync_log_page.dart';
-
-/// "13/12" a partir de 'YYYY-MM-DD' (vazio se não houver data).
-String shortDate(String d) => d.length >= 10 ? '${d.substring(8, 10)}/${d.substring(5, 7)}' : '';
-
-/// "dezembro de 2026" a partir de 'YYYY-MM'.
-String longMonthLabel(String month) {
-  const names = [
-    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', //
-    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
-  ];
-  return '${names[int.parse(month.substring(5, 7)) - 1]} de ${month.substring(0, 4)}';
-}
 
 /// Lista de uma aba: título grande, a linha do último sync e os avisos no topo;
 /// puxar para baixo sincroniza. Rola por baixo da barra de cima e da de abas.
@@ -272,12 +260,6 @@ class ItemTile extends StatelessWidget {
       onTap: () => showModalBottomSheet<void>(context: context, useSafeArea: true, builder: (_) => IgnoreSheet(t)),
     );
   }
-}
-
-/// "parcela 2/10" (null se não for parcelada).
-String? installmentLabel(ClassifiedTx t) {
-  final n = t.tx.installmentNumber;
-  return n != null && t.isInstallment ? 'parcela $n/${t.tx.totalInstallments ?? '?'}' : null;
 }
 
 /// Folha de um item: o interruptor "Não contar" e a recorrente.

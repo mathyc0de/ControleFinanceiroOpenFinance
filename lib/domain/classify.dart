@@ -28,7 +28,7 @@ String baseDescription(String? desc) => (desc ?? '').replaceAll(_installmentSuff
 String _firstBill(Tx t) {
   final n = t.installmentNumber;
   if (t.billMonth.length >= 7 && n != null && n >= 1) return monthAdd(t.billMonth.substring(0, 7), -(n - 1));
-  return t.purchaseDate.length >= 10 ? t.purchaseDate.substring(0, 10) : t.purchaseDate;
+  return isoDay(t.purchaseDate);
 }
 
 const String _purchasePrefix = 'parcela|';

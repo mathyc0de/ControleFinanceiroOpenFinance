@@ -1,11 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/connection_check.dart';
 import '../domain/domain.dart';
 import '../providers.dart';
 import 'design.dart';
-import 'widgets.dart';
+import 'format.dart';
 
 /// Lista das cobranças recorrentes (#16), com criar, editar e apagar.
 class RecurringsPage extends ConsumerWidget {
@@ -115,17 +114,15 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     _name = TextEditingController(text: e?.name ?? match);
     _amount = TextEditingController(
       text: e != null
-          ? _plain(e.amount)
+          ? plainAmount(e.amount)
           : t != null
-          ? _plain(t.value.abs())
+          ? plainAmount(t.value.abs())
           : '',
     );
     _match = TextEditingController(text: match);
     _accountId = e?.accountId ?? t?.accountId;
     _match.addListener(() => setState(() {}));
   }
-
-  static String _plain(double v) => brl(v).replaceFirst('R\$ ', '');
 
   @override
   void dispose() {

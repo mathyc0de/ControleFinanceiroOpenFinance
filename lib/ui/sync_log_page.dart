@@ -4,13 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/sync.dart';
 import '../providers.dart';
 import 'design.dart';
-
-/// "04/12/2026 18:30" no horário do aparelho.
-String shortDateTime(DateTime d) {
-  final l = d.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
-}
+import 'format.dart';
 
 (IconData, Color) syncStatusIcon(BuildContext context, SyncStatus status) => switch (status) {
   SyncStatus.ok => (Icons.check_circle_rounded, context.colors.positive),
