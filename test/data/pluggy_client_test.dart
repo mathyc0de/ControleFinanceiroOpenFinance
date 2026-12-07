@@ -162,6 +162,21 @@ void main() {
     );
   });
 
+  test('200 sem a lista de resultados é erro, não lista vazia', () async {
+    final fake = FakePluggy({
+      'GET /v2/transactions': (_) => http.Response('<html>manutenção</html>', 200),
+      'GET /bills': (_) => json({'message': 'ok'}),
+      'GET /accounts': (_) => json({'results': null}),
+    });
+    final p = fake.pluggy();
+    Matcher noResults(String name) => throwsA(
+      isA<PluggyException>().having((e) => e.message, 'message', 'Pluggy $name → resposta sem a lista de resultados.'),
+    );
+    await expectLater(p.transactions(const Account(id: 'card', type: 'CREDIT')), noResults('/v2/transactions'));
+    await expectLater(p.bills('card'), noResults('/bills'));
+    await expectLater(p.accounts(itemA), noResults('/accounts'));
+  });
+
   test('erro 4xx traz a mensagem da Pluggy', () async {
     final fake = FakePluggy({
       'GET /items/$itemA': (_) => json({'message': 'Item not found'}, 404),

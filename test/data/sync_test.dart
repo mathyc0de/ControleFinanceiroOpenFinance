@@ -44,6 +44,9 @@ class FakePluggy {
 
   /// Ids de item ou de conta que respondem com erro 500.
   final Set<String> failing = {};
+
+  /// Ids de conta que respondem 200 sem a lista `results`.
+  final Set<String> noResults = {};
   int authCount = 0;
 
   MockClient get client => MockClient((req) async {
@@ -56,6 +59,7 @@ class FakePluggy {
     }
     final target = path.startsWith('/items/') ? path.substring(7) : (q['itemId'] ?? q['accountId'] ?? '');
     if (failing.contains(target)) return json({'message': 'fora do ar'}, 500);
+    if (noResults.contains(target)) return json({'message': 'ok'});
     if (path.startsWith('/items/')) {
       return json({'id': target, 'status': itemStatus[target], 'lastUpdatedAt': '2026-12-03T10:00:00.000Z'});
     }
@@ -369,6 +373,17 @@ void main() {
     expect(r.status, SyncStatus.partial);
     expect(r.errors.single, contains('paginação de transações não terminou'));
     expect((await statusById()).keys, containsAll(['pA', 'velha', 'novaA']));
+  });
+
+  test('resposta 200 sem resultados é erro da conta: as pendentes dela ficam', () async {
+    fake.txs['contaA'] = [tx('pA', '2026-12-03', -20, status: 'PENDING')];
+    await sync.run(creds);
+
+    fake.noResults.add('contaA');
+    final r = await sync.run(creds);
+    expect(r.status, SyncStatus.partial);
+    expect(r.errors.single, contains('resposta sem a lista de resultados'));
+    expect((await statusById())['pA'], 'PENDING');
   });
 
   test('chamadas simultâneas usam a mesma execução', () async {

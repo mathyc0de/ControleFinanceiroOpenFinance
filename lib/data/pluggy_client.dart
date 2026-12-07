@@ -175,9 +175,12 @@ class PluggyClient {
 
   Duration _backoff(int attempt) => Duration(milliseconds: 1000 * math.pow(2, attempt).toInt());
 
-  List<Map<String, Object?>> _results(Map<String, Object?> body) {
+  /// A lista `results` de uma resposta 200. Sem ela (corpo que não é JSON, ou JSON sem
+  /// a lista) é erro daquela chamada: virar lista vazia faria a conta parecer
+  /// sincronizada sem nada e apagaria as pendentes dela.
+  List<Map<String, Object?>> _results(String name, Map<String, Object?> body) {
     final r = body['results'];
-    if (r is! List) return const [];
+    if (r is! List) throw PluggyException('Pluggy $name → resposta sem a lista de resultados.');
     return [
       for (final e in r)
         if (e is Map) e.cast<String, Object?>(),
@@ -188,7 +191,7 @@ class PluggyClient {
 
   Future<List<Account>> accounts(String itemId) async {
     final body = await get('/accounts?itemId=${Uri.encodeComponent(itemId)}');
-    return [for (final a in _results(body)) normalizeAccount(itemId, a)];
+    return [for (final a in _results('/accounts', body)) normalizeAccount(itemId, a)];
   }
 
   /// Todo o histórico da conta, percorrendo o cursor. Se o cursor não terminar em
@@ -198,7 +201,7 @@ class PluggyClient {
     var path = '/v2/transactions?accountId=${Uri.encodeComponent(account.id)}';
     for (var page = 0; page < maxPages; page++) {
       final data = await get(path);
-      out.addAll(_results(data).map((t) => normalizePluggyTx(t, account)));
+      out.addAll(_results('/v2/transactions', data).map((t) => normalizePluggyTx(t, account)));
       final next = data['next'];
       if (next is! String || next.isEmpty) return out;
       path = '/v2/transactions${next.startsWith('?') ? next : '?$next'}';
@@ -212,6 +215,6 @@ class PluggyClient {
 
   Future<List<Bill>> bills(String accountId) async {
     final body = await get('/bills?accountId=${Uri.encodeComponent(accountId)}&pageSize=$pageSize');
-    return [for (final b in _results(body)) normalizeBill(accountId, b)];
+    return [for (final b in _results('/bills', body)) normalizeBill(accountId, b)];
   }
 }
