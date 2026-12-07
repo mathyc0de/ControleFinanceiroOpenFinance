@@ -65,8 +65,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // c2 fecha dia 28: a fatura de jan está aberta e a cobrança ainda não veio
-    expect(find.text('Recorrentes previstas'), findsOneWidget);
-    expect(find.text('Recorrentes previstas: R\$\u00a039,90'), findsOneWidget);
+    expect(find.text('Recorrentes previstas'), findsNWidgets(2)); // na composição e a seção
     expect(find.byKey(const Key('predicted-1')), findsOneWidget);
     expect(money(textOf(tester, 'billTotal')), closeTo(before + 39.9, 0.001));
     // a de dez já fechou: sem prevista

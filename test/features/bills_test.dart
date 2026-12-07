@@ -18,8 +18,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fatura atual — vence em dez/2026 (fechada em 01/12)'), findsOneWidget);
-    expect(find.text('Total'), findsOneWidget);
+    expect(find.text('Fatura atual · vence em dez/2026'), findsOneWidget);
+    expect(find.text('Fechada em 01/12'), findsOneWidget);
     expect(find.text('Compras que ainda vão entrar (estimativa)'), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a0380,00');
     expect(tester.widget<Text>(find.byKey(const Key('billOfficial'))).data, 'R\$\u00a0380,00');
@@ -27,19 +27,19 @@ void main() {
     expect(find.text('Cartão Exemplo'), findsOneWidget);
     expect(find.text('fechada em 01/12 · oficial R\$\u00a0300,00'), findsOneWidget);
     expect(find.text('fechada em 28/11 · oficial R\$\u00a080,00'), findsOneWidget);
-    expect(find.text('Itens: R\$\u00a0380,00 (3 itens)'), findsOneWidget);
+    expect(find.text('3 itens'), findsOneWidget);
     expect(find.textContaining('parcela 2/5'), findsOneWidget);
 
     await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
-    expect(find.text('Próxima fatura — vence em jan/2027 (aberta, fecha em 01/01)'), findsOneWidget);
-    expect(find.text('Total previsto'), findsOneWidget);
+    expect(find.text('Próxima fatura (prevista) · vence em jan/2027'), findsOneWidget);
+    expect(find.text('Aberta, fecha em 01/01; outras compras ainda podem entrar'), findsOneWidget);
     // na próxima, só o lançado + recorrentes: sem estimativa de compras à vista
     expect(find.text('Compras que ainda vão entrar (estimativa)'), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a0150,00');
     expect(find.textContaining('outras compras ainda podem entrar'), findsOneWidget);
     expect(find.byKey(const Key('billOfficial')), findsNothing);
-    expect(find.text('Itens: R\$\u00a0150,00 (2 itens)'), findsOneWidget);
+    expect(find.text('2 itens'), findsOneWidget);
     expect(find.textContaining('pendente'), findsNothing);
   });
 

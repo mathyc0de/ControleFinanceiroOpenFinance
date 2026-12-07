@@ -9,13 +9,16 @@ import '../theme/colors.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
-/// Seção agrupada: cabeçalho, um bloco branco de cantos arredondados com as linhas
-/// separadas por filetes, e rodapé opcional. Cabeçalho `prominent` quando traz um total.
+/// Seção agrupada: cabeçalho (título, total à direita e uma nota abaixo, todos
+/// opcionais, sempre no mesmo estilo), um bloco de cantos arredondados com as linhas
+/// separadas por filetes, e rodapé opcional.
 class Section extends StatelessWidget {
   const Section({
     super.key,
     this.header,
-    this.prominent = false,
+    this.total,
+    this.totalKey,
+    this.note,
     this.footer,
     this.padded = false,
     this.separated = true,
@@ -23,7 +26,13 @@ class Section extends StatelessWidget {
   });
 
   final String? header;
-  final bool prominent;
+
+  /// Total da seção, alinhado à direita do título.
+  final String? total;
+  final Key? totalKey;
+
+  /// Linha menor sob o título (ex.: "3 itens · vence em dez/2026").
+  final String? note;
   final String? footer;
   final bool padded;
   final bool separated;
@@ -37,29 +46,50 @@ class Section extends StatelessWidget {
       if (i > 0 && separated && !padded) rows.add(const InsetDivider());
       rows.add(w);
     }
+    final titleStyle = AppText.headline.copyWith(color: c.label);
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 12),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (header != null)
             Padding(
-              padding: prominent ? const EdgeInsets.fromLTRB(4, 0, 4, 8) : const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Text(
-                header!,
-                style: prominent
-                    ? (header!.length > 32 ? AppText.headline : AppText.title3).copyWith(color: c.label)
-                    : AppText.footnote.copyWith(color: c.labelSecondary),
+              padding: const EdgeInsets.fromLTRB(AppSpace.xs, 0, AppSpace.xs, AppSpace.sm),
+              child: Semantics(
+                header: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (total == null)
+                      Text(header!, style: titleStyle)
+                    else
+                      LabelValue(
+                        labelText: header!,
+                        labelStyle: titleStyle,
+                        label: Text(header!, style: titleStyle),
+                        value: Text(
+                          total!,
+                          key: totalKey,
+                          style: titleStyle.copyWith(fontFeatures: tabular),
+                        ),
+                      ),
+                    if (note != null && note!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xxs),
+                        child: Text(note!, style: AppText.footnote.copyWith(color: c.labelSecondary)),
+                      ),
+                  ],
+                ),
               ),
             ),
           DecoratedBox(
-            decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: c.bgElevated, borderRadius: BorderRadius.circular(AppRadius.lg)),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               child: Material(
                 type: MaterialType.transparency,
                 child: Padding(
-                  padding: padded ? const EdgeInsets.all(16) : EdgeInsets.zero,
+                  padding: padded ? const EdgeInsets.all(AppSpace.lg) : EdgeInsets.zero,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
                 ),
               ),
@@ -67,9 +97,113 @@ class Section extends StatelessWidget {
           ),
           if (footer != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, 0),
               child: Text(footer!, style: AppText.footnote.copyWith(color: c.labelSecondary)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Linha de lista vazia ("Nenhuma compra nesta fatura."), no mesmo tom em todas as telas.
+class EmptyRow extends StatelessWidget {
+  const EmptyRow(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+    child: Text(text, style: AppText.body.copyWith(color: context.colors.labelSecondary)),
+  );
+}
+
+/// O número principal de uma tela ("Resta no mês", total da fatura): rótulo, valor
+/// grande, uma linha de contexto e, opcional, uma barra fina de quanto já foi usado.
+class HeroAmount extends StatelessWidget {
+  const HeroAmount({
+    super.key,
+    required this.label,
+    required this.amount,
+    this.amountKey,
+    this.negative = false,
+    this.caption,
+    this.progress,
+    this.progressLabel,
+  });
+
+  final String label;
+  final String amount;
+  final Key? amountKey;
+
+  /// O valor em vermelho (ex.: gastou mais que o salário).
+  final bool negative;
+  final String? caption;
+
+  /// Fração usada (0 a 1; acima de 1 a barra fica cheia e vermelha).
+  final double? progress;
+
+  /// O que a barra mostra, para o leitor de tela.
+  final String? progressLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final p = progress;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                amount,
+                key: amountKey,
+                style: AppText.amountHero.copyWith(color: negative ? c.negative : c.label),
+              ),
+            ),
+          ),
+          if (caption != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              caption!,
+              style: AppText.subheadline.copyWith(color: c.labelSecondary, fontFeatures: tabular),
+            ),
+          ],
+          if (p != null) ...[
+            const SizedBox(height: AppSpace.md),
+            Semantics(
+              label: progressLabel,
+              value: '${(p * 100).round()}%',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.bar),
+                child: SizedBox(
+                  height: 6,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: c.fill),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: p.clamp(0, 1).toDouble(),
+                        child: ColoredBox(color: p > 1 ? c.negative : c.accent),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

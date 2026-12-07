@@ -38,34 +38,36 @@ class MonthTab extends ConsumerWidget {
     return [
       Section(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Resta no mês',
-                  style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 2),
-                if (hasSalary)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      brl(fc.remaining),
-                      key: const Key('remaining'),
-                      style: AppText.amountHero.copyWith(color: fc.remaining < 0 ? c.negative : c.label),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: FilledButton.tonal(onPressed: edit, child: const Text('Informe o salário')),
+          if (hasSalary)
+            HeroAmount(
+              label: 'Resta no mês',
+              amount: brl(fc.remaining),
+              amountKey: const Key('remaining'),
+              negative: fc.remaining < 0,
+              caption: 'de ${brl(fc.salary)} de salário',
+              progress: fc.total / fc.salary,
+              progressLabel: 'Gastos do mês em relação ao salário',
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, AppSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Resta no mês',
+                    style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
                   ),
-              ],
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    'Informe o salário líquido para ver quanto ainda dá para gastar.',
+                    style: AppText.subheadline.copyWith(color: c.labelSecondary),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  FilledButton.tonal(onPressed: edit, child: const Text('Informe o salário')),
+                ],
+              ),
             ),
-          ),
           AmountRow(
             label: 'Salário líquido mensal',
             value: hasSalary ? brl(fc.salary) : '—',
@@ -80,18 +82,18 @@ class MonthTab extends ConsumerWidget {
         ],
       ),
       Section(
-        header: 'Detalhamento dos gastos do mês',
-        prominent: true,
+        header: 'Detalhamento dos gastos',
+        total: brl(fc.total),
         children: [
           for (final l in fc.lines)
             AmountTile(
               title: l.label,
               subtitle: l.estimate
                   ? Padding(
-                      padding: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.only(top: AppSpace.xxs),
                       child: Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.xs,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Pill('Estimativa', tone: Tone.accent),
@@ -106,18 +108,20 @@ class MonthTab extends ConsumerWidget {
       ),
       if (fc.predicted.isNotEmpty)
         PredictedSection(
-          header: 'Recorrentes previstas: ${brl(round2(sumOf(fc.predicted, (r) => r.amount)))}',
+          total: round2(sumOf(fc.predicted, (r) => r.amount)),
           predicted: fc.predicted,
           accounts: accounts,
         ),
       _itemSection(
-        'Cartão: fatura que vence em ${monthLabel(fc.month)}',
+        'Fatura do cartão',
+        'vence em ${monthLabel(fc.month)}',
         fc.cardItems,
         accounts,
         'Nenhuma compra nesta fatura.',
       ),
       _itemSection(
-        'Conta: Pix e débitos até hoje',
+        'Pix e débitos da conta',
+        'até hoje',
         fc.bankItems,
         accounts,
         'Nenhum Pix ou débito neste mês.',
@@ -126,15 +130,26 @@ class MonthTab extends ConsumerWidget {
     ];
   }
 
-  /// "Cartão: ... · 3 · R$ 120,00 (+ R$ 50,00 em "Não contar")" e a lista.
-  Widget _itemSection(String title, ItemGroup group, Map<String, Account> accounts, String empty, {String? footer}) =>
-      ItemsSection(
-        header:
-            '$title · ${group.count} · ${brl(group.total)}'
-            '${group.ignoredTotal != 0 ? ' (+ ${brl(group.ignoredTotal)} em "Não contar")' : ''}',
-        footer: footer,
-        items: group.list,
-        accounts: accounts,
-        empty: empty,
-      );
+  /// "Fatura do cartão ........ R$ 120,00" / "vence em dez/2026 · 3 itens · + R$ 50,00
+  /// em "Não contar"" e a lista.
+  Widget _itemSection(
+    String title,
+    String when,
+    ItemGroup group,
+    Map<String, Account> accounts,
+    String empty, {
+    String? footer,
+  }) => ItemsSection(
+    header: title,
+    total: brl(group.total),
+    note: [
+      when,
+      plural(group.count, 'item', 'itens'),
+      if (group.ignoredTotal != 0) '+ ${brl(group.ignoredTotal)} em "Não contar"',
+    ].join(' · '),
+    footer: footer,
+    items: group.list,
+    accounts: accounts,
+    empty: empty,
+  );
 }

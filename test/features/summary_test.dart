@@ -25,7 +25,7 @@ void main() {
     expect(textOf(tester, 'kpiIncome'), 'R\$\u00a00,00');
     expect(find.textContaining('mês anterior R\$\u00a0380,00 · -R\$\u00a0230,00'), findsOneWidget);
     expect(tester.widget<AmountTile>(find.byKey(const Key('top-0'))).title, 'Notebook 3/5');
-    expect(find.text('Gastos × entradas — últimos 12 meses'), findsOneWidget);
+    expect(find.text('Gastos × entradas'), findsOneWidget);
 
     await tester.tap(find.text('Ver tabela'));
     await tester.pumpAndSettle();

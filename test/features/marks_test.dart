@@ -33,10 +33,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(textOf(tester, 'total'), 'R\$\u00a010,00');
-    expect(
-      find.text('Conta: Pix e débitos até hoje · 1 · R\$\u00a010,00 (+ R\$\u00a020,00 em "Não contar")'),
-      findsOneWidget,
-    );
+    expect(find.text('até hoje · 1 item · + R\$\u00a020,00 em "Não contar"'), findsOneWidget);
     final title = tester.widget<Text>(
       find.descendant(of: find.byKey(const Key('item-t2')), matching: find.text('Mercado Exemplo')),
     );
@@ -99,12 +96,12 @@ void main() {
     expect(textOf(tester, 'billTotal'), 'R\$\u00a0280,00');
     expect(textOf(tester, 'billOfficial'), 'R\$\u00a0380,00'); // o oficial do banco não muda
     expect(find.text('"Não contar" (fora do total)'), findsOneWidget);
-    expect(find.text('Itens: R\$\u00a0280,00 (2 itens)'), findsOneWidget);
+    expect(find.text('2 itens'), findsOneWidget);
 
     // a parcela 3/5 da mesma compra, na próxima fatura, também sai
     await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
-    expect(find.text('Itens: R\$\u00a050,00 (1 item)'), findsOneWidget);
+    expect(find.text('1 item'), findsOneWidget);
     expect(find.textContaining('parcela 3/5'), findsOneWidget);
     expect(find.text('Não conta'), findsOneWidget); // selo, não texto na linha
   });

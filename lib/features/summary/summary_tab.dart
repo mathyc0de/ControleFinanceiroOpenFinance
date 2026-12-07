@@ -100,21 +100,17 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
         ),
       ),
       Section(
-        header: 'Gasto por categoria — ${monthLabel(v.month)}',
-        prominent: true,
+        header: 'Por categoria',
+        total: brl(v.spent),
+        note: '${monthLabel(v.month)} × mês anterior',
         padded: v.categories.isNotEmpty,
-        children: [
-          if (v.categories.isEmpty)
-            const ListTile(title: Text('Nenhum gasto neste mês.'))
-          else
-            CategoryBars(v.categories),
-        ],
+        children: [if (v.categories.isEmpty) const EmptyRow('Nenhum gasto neste mês.') else CategoryBars(v.categories)],
       ),
       Section(
         header: 'Maiores favorecidos',
-        prominent: true,
+        note: monthLabel(v.month),
         children: v.top.isEmpty
-            ? [const ListTile(title: Text('Nenhum gasto neste mês.'))]
+            ? [const EmptyRow('Nenhum gasto neste mês.')]
             : [
                 for (final (i, r) in v.top.indexed)
                   AmountTile(
@@ -134,18 +130,17 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
               ],
       ),
       Section(
-        header: 'Gastos × entradas — últimos 12 meses',
-        prominent: true,
+        header: 'Gastos × entradas',
+        note: 'últimos 12 meses',
         children: [Padding(padding: const EdgeInsets.fromLTRB(8, 16, 16, 0), child: SeriesChart(v.series))],
       ),
       Section(
         header: 'Conferência das faturas',
-        prominent: true,
         footer:
             'Total oficial da fatura × soma das transações atribuídas a ela (inclusive as "Não contar"); '
             'até 1 centavo de diferença confere.',
         children: v.checks.isEmpty
-            ? [const ListTile(title: Text('Nenhuma fatura oficial ainda.'))]
+            ? [const EmptyRow('Nenhuma fatura oficial ainda.')]
             : [
                 for (final r in v.checks)
                   AmountTile(

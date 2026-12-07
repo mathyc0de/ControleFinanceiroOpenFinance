@@ -10,6 +10,8 @@ class ItemsSection extends StatelessWidget {
   const ItemsSection({
     super.key,
     required this.header,
+    this.total,
+    this.note,
     this.footer,
     required this.items,
     required this.accounts,
@@ -17,6 +19,8 @@ class ItemsSection extends StatelessWidget {
   });
 
   final String header;
+  final String? total;
+  final String? note;
   final String? footer;
   final List<ClassifiedTx> items;
   final Map<String, Account> accounts;
@@ -25,30 +29,27 @@ class ItemsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Section(
     header: header,
-    prominent: true,
+    total: total,
+    note: note,
     footer: footer,
-    children: items.isEmpty
-        ? [
-            ListTile(
-              title: Text(empty, style: TextStyle(color: context.colors.labelSecondary)),
-            ),
-          ]
-        : [for (final t in items) ItemTile(t, accounts[t.accountId])],
+    children: items.isEmpty ? [EmptyRow(empty)] : [for (final t in items) ItemTile(t, accounts[t.accountId])],
   );
 }
 
 /// Recorrentes previstas (a cobrança real ainda não chegou), numa seção à parte.
 class PredictedSection extends StatelessWidget {
-  const PredictedSection({super.key, required this.header, required this.predicted, required this.accounts});
+  const PredictedSection({super.key, required this.total, required this.predicted, required this.accounts});
 
-  final String header;
+  /// A soma das previstas.
+  final double total;
   final List<Recurring> predicted;
   final Map<String, Account> accounts;
 
   @override
   Widget build(BuildContext context) => Section(
-    header: header,
-    prominent: true,
+    header: 'Recorrentes previstas',
+    total: brl(total),
+    note: 'a cobrança real ainda não chegou',
     children: [
       for (final r in predicted)
         AmountTile(

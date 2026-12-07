@@ -55,8 +55,27 @@ class _BillsTabState extends ConsumerState<BillsTab> {
         ),
       ),
       Section(
-        header: '${screen.title} — vence em ${monthLabel(b.billMonth)}${status.isEmpty ? '' : ' ($status)'}',
-        prominent: true,
+        children: [
+          HeroAmount(
+            label: '${b.closed ? screen.title : '${screen.title} (prevista)'} · vence em ${monthLabel(b.billMonth)}',
+            amount: brl(b.total),
+            amountKey: const Key('billTotal'),
+            caption: [
+              if (status.isNotEmpty) capitalized(status),
+              if (!b.closed) 'outras compras ainda podem entrar',
+            ].join('; '),
+          ),
+          if (b.officialTotal != null)
+            AmountRow(
+              label: 'Total oficial do banco',
+              value: brl(b.officialTotal!),
+              valueKey: const Key('billOfficial'),
+            ),
+        ],
+      ),
+      Section(
+        header: 'Composição',
+        total: brl(b.total),
         children: [
           AmountRow(
             label: 'Parcelas',
@@ -78,19 +97,6 @@ class _BillsTabState extends ConsumerState<BillsTab> {
               value: brl(b.predictedTotal),
               note: b.predicted.map((r) => r.name).join(', '),
             ),
-          AmountRow(
-            label: b.closed ? 'Total' : 'Total previsto',
-            value: brl(b.total),
-            valueKey: const Key('billTotal'),
-            bold: true,
-            note: !b.closed ? 'lançadas + recorrentes previstas; outras compras ainda podem entrar' : null,
-          ),
-          if (b.officialTotal != null)
-            AmountRow(
-              label: 'Total oficial da fatura (banco)',
-              value: brl(b.officialTotal!),
-              valueKey: const Key('billOfficial'),
-            ),
           if (b.items.ignoredTotal != 0)
             AmountRow(label: '"Não contar" (fora do total)', value: brl(b.items.ignoredTotal)),
         ],
@@ -98,7 +104,6 @@ class _BillsTabState extends ConsumerState<BillsTab> {
       if (cards.length > 1)
         Section(
           header: 'Por cartão',
-          prominent: true,
           children: [
             for (final MapEntry(key: id, value: c) in cards)
               AmountTile(
@@ -114,14 +119,11 @@ class _BillsTabState extends ConsumerState<BillsTab> {
               ),
           ],
         ),
-      if (b.predicted.isNotEmpty)
-        PredictedSection(
-          header: 'Recorrentes previstas: ${brl(b.predictedTotal)}',
-          predicted: b.predicted,
-          accounts: accounts,
-        ),
+      if (b.predicted.isNotEmpty) PredictedSection(total: b.predictedTotal, predicted: b.predicted, accounts: accounts),
       ItemsSection(
-        header: 'Itens: ${brl(b.items.total)} (${plural(b.items.count, 'item', 'itens')})',
+        header: 'Itens',
+        total: brl(b.items.total),
+        note: plural(b.items.count, 'item', 'itens'),
         items: b.items.list,
         accounts: accounts,
         empty: 'Nenhuma compra lançada nesta fatura.',

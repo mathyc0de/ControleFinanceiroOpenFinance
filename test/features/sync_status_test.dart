@@ -15,7 +15,7 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
-    expect(find.text('Conta: Pix e débitos até hoje · 2 · R\$\u00a030,00'), findsOneWidget);
+    expect(find.text('até hoje · 2 itens'), findsOneWidget);
 
     await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await tester.pumpAndSettle();

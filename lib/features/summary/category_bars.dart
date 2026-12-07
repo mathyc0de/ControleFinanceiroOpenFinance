@@ -26,8 +26,9 @@ class CategoryBars extends StatelessWidget {
     final onlyPrevious = all.where((r) => r.current.abs() <= 0.005).toList();
     final maxValue = rows.fold<double>(0, (m, r) => r.current > m ? r.current : m);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (rows.isEmpty) const ListTile(contentPadding: EdgeInsets.zero, title: Text('Nenhum gasto neste mês.')),
+        if (rows.isEmpty) Text('Nenhum gasto neste mês.', style: AppText.body.copyWith(color: c.labelSecondary)),
         for (final (i, r) in rows.indexed)
           Padding(
             key: Key('cat-${r.category}'),
