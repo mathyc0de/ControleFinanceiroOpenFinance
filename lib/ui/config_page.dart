@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/connection_check.dart';
 import '../data/credentials.dart';
 import '../data/pluggy_client.dart';
+import '../features/lock/lock_providers.dart';
 import '../features/settings/config_controller.dart';
-import '../providers.dart';
+import '../features/settings/credentials_providers.dart';
 import 'design.dart';
 import 'guide.dart';
 

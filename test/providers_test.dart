@@ -1,7 +1,10 @@
 // Providers com o banco em memória (dados sintéticos).
+import 'package:controle_financeiro/app/providers.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/domain/domain.dart';
-import 'package:controle_financeiro/providers.dart';
+import 'package:controle_financeiro/features/bills/bills_providers.dart';
+import 'package:controle_financeiro/features/month/month_providers.dart';
+import 'package:controle_financeiro/features/transactions/ledger_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,7 +48,7 @@ void main() {
     Future<Map<String, ClassifiedTx>> txs() async => {
       for (final t in (await c.read(localDataProvider.future)).txs) t.id: t,
     };
-    final marks = c.read(markActionsProvider);
+    final marks = c.read(marksActionsProvider);
 
     await marks.setIgnored((await txs())['p1']!, true);
     expect((await txs()).values.map((t) => t.isIgnored), [true, true]);

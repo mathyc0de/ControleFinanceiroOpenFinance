@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/domain.dart';
-import '../providers.dart';
+import '../features/bills/bills_providers.dart';
+import '../features/transactions/ledger_providers.dart';
 import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';
@@ -31,7 +32,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
     );
   }
 
-  List<Widget> _content(List<BillScreen> list) {
+  List<Widget> _content(List<BillPeriod> list) {
     final accounts = ref.watch(localDataProvider).value?.accounts ?? const {};
     final screen = list[_selected];
     final b = screen.all;

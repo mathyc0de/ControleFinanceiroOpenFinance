@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/domain.dart';
-import '../providers.dart';
+import '../features/sync/sync_providers.dart';
 import 'design.dart';
 import 'format.dart';
 

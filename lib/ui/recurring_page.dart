@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/domain.dart';
-import '../providers.dart';
+import '../features/recurring/recurring_actions.dart';
+import '../features/transactions/ledger_providers.dart';
 import 'design.dart';
 import 'format.dart';
 
@@ -139,8 +140,8 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
     final error = validateRecurring(name: name, amount: amount, accountId: _accountId, matchText: match);
     if (error != null) return setState(() => _error = error);
     await ref
-        .read(markActionsProvider)
-        .saveRecurring(
+        .read(recurringActionsProvider)
+        .save(
           id: widget.editing?.id,
           name: name,
           amount: amount!,
@@ -168,7 +169,7 @@ class _RecurringFormPageState extends ConsumerState<RecurringFormPage> {
       ),
     );
     if (ok != true) return;
-    await ref.read(markActionsProvider).deleteRecurring(widget.editing!.id);
+    await ref.read(recurringActionsProvider).delete(widget.editing!.id);
     if (mounted) Navigator.of(context).pop();
   }
 

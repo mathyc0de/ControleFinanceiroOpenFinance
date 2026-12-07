@@ -3,9 +3,10 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../data/connection_check.dart';
 import '../../data/credentials.dart';
-import '../../providers.dart';
+import 'credentials_providers.dart';
 
 final configControllerProvider = Provider<ConfigController>(ConfigController.new);
 

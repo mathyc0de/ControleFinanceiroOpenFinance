@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
 import '../domain/domain.dart';
-import '../providers.dart';
+import '../features/month/month_providers.dart';
+import '../features/transactions/ledger_providers.dart';
 import 'design.dart';
 import 'format.dart';
 import 'widgets.dart';

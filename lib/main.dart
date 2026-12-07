@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'providers.dart';
+import 'features/settings/credentials_providers.dart';
 import 'ui/config_page.dart';
 import 'ui/design.dart';
 import 'ui/home_page.dart';

@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:controle_financeiro/app/providers.dart';
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/device_auth.dart';
-import 'package:controle_financeiro/providers.dart';
 import 'package:controle_financeiro/ui/widgets.dart' show shownValue;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -3,7 +3,8 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../providers.dart';
+import '../app/providers.dart';
+import '../features/sync/sync_providers.dart';
 import 'bills_tab.dart';
 import 'config_page.dart';
 import 'design.dart';

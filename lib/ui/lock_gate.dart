@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/providers.dart';
 import '../data/device_auth.dart';
-import '../providers.dart';
+import '../features/lock/lock_providers.dart';
 import 'design.dart';
 
 /// Com o bloqueio ligado, cobre o app inteiro (todas as rotas, diálogos e folhas) ao

@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/domain.dart';
-import '../providers.dart';
+import '../features/sync/sync_providers.dart';
+import '../features/transactions/ledger_providers.dart';
 import 'design.dart';
 import 'format.dart';
 import 'recurring_page.dart';
@@ -319,7 +320,7 @@ class IgnoreSheet extends ConsumerWidget {
                   title: 'Não contar',
                   value: t.isIgnored,
                   onChanged: (v) async {
-                    await ref.read(markActionsProvider).setIgnored(t, v);
+                    await ref.read(marksActionsProvider).setIgnored(t, v);
                     if (context.mounted) Navigator.of(context).pop();
                   },
                 ),

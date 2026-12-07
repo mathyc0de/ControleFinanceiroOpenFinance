@@ -1,10 +1,10 @@
 // O app montado para os testes de tela: banco em memória, relógio fixo e Pluggy simulada.
+import 'package:controle_financeiro/app/providers.dart';
 import 'package:controle_financeiro/data/credentials.dart';
 import 'package:controle_financeiro/data/db.dart';
 import 'package:controle_financeiro/data/device_auth.dart';
 import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:controle_financeiro/main.dart';
-import 'package:controle_financeiro/providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
