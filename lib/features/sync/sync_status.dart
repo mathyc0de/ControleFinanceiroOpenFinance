@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../domain/domain.dart';
 import '../../ui/design.dart';
 import '../../ui/format.dart';
@@ -13,7 +14,8 @@ import 'sync_providers.dart';
 void openSyncLog(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SyncLogPage()));
 
-/// "Atualizado em 04/12/2026 18:30 · 1 aviso", centrado; o toque abre o log.
+/// "Atualizado hoje às 18:30 · 1 aviso", alinhada à esquerda como o título; o toque abre
+/// o log. Durante o sync, "Sincronizando…" com o indicador (e anúncio no leitor de tela).
 class SyncStatusLine extends ConsumerWidget {
   const SyncStatusLine({super.key});
 
@@ -21,43 +23,46 @@ class SyncStatusLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final syncing = ref.watch(syncControllerProvider);
     final last = ref.watch(lastSyncProvider).value;
+    final now = ref.watch(clockProvider)();
     final c = context.colors;
-    final small = AppText.footnote.copyWith(color: c.labelSecondary);
-    if (last == null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          syncing ? 'Sincronizando pela primeira vez…' : 'Ainda não sincronizado.',
-          style: small,
-          textAlign: TextAlign.center,
+    final small = AppText.footnote.copyWith(color: c.labelSecondary, fontFeatures: tabular);
+    Widget line(Widget icon, String text, {VoidCallback? onTap}) => Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.only(right: AppSpace.sm),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                const SizedBox(width: AppSpace.sm),
+                Flexible(child: Text(text, style: small)),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+    if (syncing) {
+      return Semantics(
+        liveRegion: true,
+        child: line(const Spinner(radius: 8), last == null ? 'Sincronizando pela primeira vez…' : 'Sincronizando…'),
       );
+    }
+    if (last == null) {
+      return line(Icon(Icons.cloud_off_rounded, size: 16, color: c.labelSecondary), 'Ainda não sincronizado.');
     }
     final (icon, color) = syncStatusIcon(context, last.status);
     final n = last.errors.length;
     final notes = n == 0 ? '' : ' · ${plural(n, 'aviso', 'avisos')}';
-    return Center(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => openSyncLog(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: color, size: 15),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  '${last.status == SyncStatus.error ? 'Falhou' : 'Atualizado'} em '
-                  '${shortDateTime(last.finishedAt)}$notes',
-                  style: small.copyWith(fontFeatures: tabular),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return line(
+      Icon(icon, color: color, size: 16),
+      '${last.status == SyncStatus.error ? 'Falhou' : 'Atualizado'} ${relativeDateTime(last.finishedAt, now)}$notes',
+      onTap: () => openSyncLog(context),
     );
   }
 }

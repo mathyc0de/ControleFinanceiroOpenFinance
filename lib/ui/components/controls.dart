@@ -1,10 +1,13 @@
 /// Controles: interruptor numa linha e controle segmentado.
 library;
 
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'badges.dart';
 
@@ -64,6 +67,7 @@ class ToggleRow extends StatelessWidget {
 }
 
 /// Controle segmentado em cápsula, com o marcador deslizando até a opção escolhida.
+/// Pelo menos 48 dp de altura (alvo de toque), mais com a fonte do sistema grande.
 class Segmented extends StatelessWidget {
   const Segmented({super.key, required this.segments, required this.selected, required this.onChanged});
 
@@ -75,10 +79,11 @@ class Segmented extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final n = segments.length;
+    final height = math.max(minTapTarget, MediaQuery.textScalerOf(context).scale(18) + 24);
     return Container(
-      height: 36,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(color: c.fillSecondary, borderRadius: BorderRadius.circular(18)),
+      height: height,
+      padding: const EdgeInsets.all(AppSpace.xxs),
+      decoration: BoxDecoration(color: c.fillSecondary, borderRadius: BorderRadius.circular(height / 2)),
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / n;
@@ -94,7 +99,7 @@ class Segmented extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color: c.segmentSelected,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(height / 2 - AppSpace.xxs),
                     boxShadow: const [
                       BoxShadow(color: Color(0x26000000), blurRadius: 8, offset: Offset(0, 3)),
                       BoxShadow(color: Color(0x0F000000), blurRadius: 1, offset: Offset(0, 3)),

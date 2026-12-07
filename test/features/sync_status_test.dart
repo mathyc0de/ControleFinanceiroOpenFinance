@@ -20,7 +20,7 @@ void main() {
     await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('Atualizado em')); // a linha do sync abre o log
+    await tester.tap(find.textContaining('Atualizado hoje')); // a linha do sync abre o log
     await tester.pumpAndSettle();
     expect(find.textContaining('Sincronizado com avisos'), findsNWidgets(2));
   });

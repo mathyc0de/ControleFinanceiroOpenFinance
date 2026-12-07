@@ -47,7 +47,8 @@ class _BillsTabState extends ConsumerState<BillsTab> {
         padding: const EdgeInsets.only(top: 8, bottom: 4),
         child: Segmented(
           segments: [
-            for (final (i, s) in list.indexed) '${i == 0 ? 'Atual' : 'Próxima'} · ${monthLabel(s.all.billMonth)}',
+            for (final (i, s) in list.indexed)
+              '${i == 0 ? 'Atual' : 'Próxima'} · ${monthLabel(s.all.billMonth).split('/').first}',
           ],
           selected: _selected,
           onChanged: (i) => setState(() => _selected = i),
@@ -100,16 +101,16 @@ class _BillsTabState extends ConsumerState<BillsTab> {
           prominent: true,
           children: [
             for (final MapEntry(key: id, value: c) in cards)
-              ListTile(
+              AmountTile(
                 leading: const IconTile(Icons.credit_card_rounded),
-                title: Text(accountLabel(accountTypeCredit, accounts[id]?.name ?? '')),
+                title: accountLabel(accountTypeCredit, accounts[id]?.name ?? ''),
                 subtitle: Text(
                   [
                     billStatus(c),
                     if (c.officialTotal != null) 'oficial ${brl(c.officialTotal!)}',
                   ].where((s) => s.isNotEmpty).join(' · '),
                 ),
-                trailing: Text(brl(c.total)),
+                amount: brl(c.total),
               ),
           ],
         ),

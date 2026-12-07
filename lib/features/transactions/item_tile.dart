@@ -25,9 +25,10 @@ class ItemTile extends StatelessWidget {
       ?installmentLabel(t),
       t.categoryPt,
     ].where((s) => s.isNotEmpty).join(' · ');
-    return ListTile(
+    return AmountTile(
       key: Key('item-${t.id}'),
-      title: Text(t.description, style: strike),
+      title: t.description,
+      titleStyle: strike,
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Wrap(
@@ -42,7 +43,8 @@ class ItemTile extends StatelessWidget {
           ],
         ),
       ),
-      trailing: Text(brl(t.value), style: strike),
+      amount: brl(t.value),
+      amountStyle: strike,
       onTap: () => showModalBottomSheet<void>(context: context, useSafeArea: true, builder: (_) => TransactionSheet(t)),
     );
   }

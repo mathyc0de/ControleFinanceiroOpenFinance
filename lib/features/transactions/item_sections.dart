@@ -51,10 +51,10 @@ class PredictedSection extends StatelessWidget {
     prominent: true,
     children: [
       for (final r in predicted)
-        ListTile(
+        AmountTile(
           key: Key('predicted-${r.id}'),
           leading: const IconTile(Icons.event_repeat_rounded),
-          title: Text(r.name),
+          title: r.name,
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Wrap(
@@ -67,7 +67,7 @@ class PredictedSection extends StatelessWidget {
               ],
             ),
           ),
-          trailing: Text(brl(r.amount)),
+          amount: brl(r.amount),
           onTap: () => openRecurringForm(context, editing: r),
         ),
     ],

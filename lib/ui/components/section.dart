@@ -1,9 +1,12 @@
 /// Seção agrupada no estilo do iOS e suas linhas.
 library;
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
 /// Seção agrupada: cabeçalho, um bloco branco de cantos arredondados com as linhas
@@ -86,6 +89,66 @@ class InsetDivider extends StatelessWidget {
   );
 }
 
+/// Rótulo e valor lado a lado; sem largura para os dois (tela estreita, fonte grande),
+/// o valor desce para baixo do rótulo, em vez de o rótulo quebrar letra a letra.
+class LabelValue extends StatelessWidget {
+  const LabelValue({
+    super.key,
+    required this.label,
+    required this.labelText,
+    required this.labelStyle,
+    required this.value,
+  });
+
+  /// O rótulo como aparece (pode ter notas abaixo).
+  final Widget label;
+
+  /// O texto principal do rótulo e o estilo dele, para medir a maior palavra.
+  final String labelText;
+  final TextStyle labelStyle;
+  final Text value;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final base = DefaultTextStyle.of(context).style;
+      final valueWidth = _textWidth(value.data ?? '', base.merge(value.style), scaler);
+      final longestWord = labelText
+          .split(' ')
+          .fold<double>(0, (m, w) => math.max(m, _textWidth(w, base.merge(labelStyle), scaler)));
+      if (box.maxWidth - valueWidth - AppSpace.md >= longestWord) {
+        return Row(
+          children: [
+            Expanded(child: label),
+            const SizedBox(width: AppSpace.md),
+            value,
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          label,
+          const SizedBox(height: AppSpace.xs),
+          value,
+        ],
+      );
+    },
+  );
+
+  static double _textWidth(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+}
+
 /// Linha "rótulo ........ valor" dentro de uma seção, com ação opcional à direita.
 class AmountRow extends StatelessWidget {
   const AmountRow({
@@ -111,33 +174,109 @@ class AmountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final weight = bold ? FontWeight.w600 : FontWeight.w400;
+    final labelStyle = AppText.body.copyWith(color: c.label, fontWeight: weight);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, trailing == null ? 11 : 4, trailing == null ? 16 : 4, trailing == null ? 11 : 4),
+      padding: trailing != null
+          ? const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xs, AppSpace.xs, AppSpace.xs)
+          : const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: 11),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: AppText.body.copyWith(color: c.label, fontWeight: weight),
-                ),
-                if (note != null && note!.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(note!, style: AppText.footnote.copyWith(color: c.labelSecondary)),
+            child: LabelValue(
+              labelText: label,
+              labelStyle: labelStyle,
+              label: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: labelStyle),
+                  if (note != null && note!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(note!, style: AppText.footnote.copyWith(color: c.labelSecondary)),
+                  ],
                 ],
-              ],
+              ),
+              value: Text(
+                value,
+                key: valueKey,
+                style: AppText.body.copyWith(color: c.label, fontWeight: weight, fontFeatures: tabular),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            value,
-            key: valueKey,
-            style: AppText.body.copyWith(color: c.label, fontWeight: weight, fontFeatures: tabular),
           ),
           ?trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// Linha de lista com valor: ícone opcional, título, subtítulo e o valor à direita (ou
+/// abaixo, sem largura). Tocável quando há `onTap` (alvo de 48 dp).
+class AmountTile extends StatelessWidget {
+  const AmountTile({
+    super.key,
+    this.leading,
+    required this.title,
+    this.titleStyle,
+    this.subtitle,
+    required this.amount,
+    this.amountKey,
+    this.amountStyle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final Widget? leading;
+  final String title;
+  final TextStyle? titleStyle;
+  final Widget? subtitle;
+  final String amount;
+  final Key? amountKey;
+  final TextStyle? amountStyle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tStyle = AppText.body.copyWith(color: c.label).merge(titleStyle);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: onTap == null ? 44 : minTapTarget),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.lg, 11, trailing == null ? AppSpace.lg : AppSpace.sm, 11),
+          child: Row(
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: AppSpace.md)],
+              Expanded(
+                child: LabelValue(
+                  labelText: title,
+                  labelStyle: tStyle,
+                  label: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: tStyle),
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
+                          child: DefaultTextStyle.merge(
+                            style: AppText.subheadline.copyWith(color: c.labelSecondary),
+                            child: subtitle!,
+                          ),
+                        ),
+                    ],
+                  ),
+                  value: Text(
+                    amount,
+                    key: amountKey,
+                    style: AppText.body.copyWith(color: c.label, fontFeatures: tabular).merge(amountStyle),
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: AppSpace.xs), trailing!],
+            ],
+          ),
+        ),
       ),
     );
   }

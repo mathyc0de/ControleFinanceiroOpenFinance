@@ -28,6 +28,20 @@ String shortDateTime(DateTime d) {
   return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
 }
 
+/// "hoje às 18:30", "ontem às 18:30", "em 04/12 às 18:30" ou "em 04/12/2025 às 18:30",
+/// no horário do aparelho.
+String relativeDateTime(DateTime d, DateTime now) {
+  final l = d.toLocal();
+  final n = now.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final time = 'às ${two(l.hour)}:${two(l.minute)}';
+  final day = DateTime(l.year, l.month, l.day);
+  final days = DateTime(n.year, n.month, n.day).difference(day).inHours ~/ 24;
+  if (days == 0) return 'hoje $time';
+  if (days == 1) return 'ontem $time';
+  return 'em ${two(l.day)}/${two(l.month)}${l.year == n.year ? '' : '/${l.year}'} $time';
+}
+
 /// "1.234,56": o valor em reais sem o "R$ ", para um campo com o prefixo fixo.
 String plainAmount(double v) => brl(v).replaceFirst('R\$\u00a0', '');
 

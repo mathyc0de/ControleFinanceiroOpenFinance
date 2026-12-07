@@ -38,7 +38,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
     final before = money(textOf(tester, 'billTotal'));
 
@@ -67,7 +67,7 @@ void main() {
     expect(find.byKey(const Key('predicted-1')), findsOneWidget);
     expect(money(textOf(tester, 'billTotal')), closeTo(before + 39.9, 0.001));
     // a de dez já fechou: sem prevista
-    await tester.tap(find.text('Atual · dez/2026'));
+    await tester.tap(find.text('Atual · dez'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('predicted-1')), findsNothing);
   });
@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.credit_card));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
     final before = textOf(tester, 'billTotal');
 

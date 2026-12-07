@@ -84,8 +84,8 @@ class MonthTab extends ConsumerWidget {
         prominent: true,
         children: [
           for (final l in fc.lines)
-            ListTile(
-              title: Text(l.label),
+            AmountTile(
+              title: l.label,
               subtitle: l.estimate
                   ? Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -100,7 +100,7 @@ class MonthTab extends ConsumerWidget {
                       ),
                     )
                   : Text(l.detail),
-              trailing: Text(brl(l.amount)),
+              amount: brl(l.amount),
             ),
         ],
       ),

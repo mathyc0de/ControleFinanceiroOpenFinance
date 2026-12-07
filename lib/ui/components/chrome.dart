@@ -7,6 +7,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
+import '../theme/tokens.dart';
 import '../theme/typography.dart';
 
 /// Título grande de uma aba, com subtítulo (texto ou um controle).
@@ -24,7 +25,11 @@ class LargeTitle extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppText.largeTitle.copyWith(color: c.label)),
+          // fonte do sistema bem grande: o título cresce até 1,5x, para não ocupar a tela
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.5,
+            child: Text(title, style: AppText.largeTitle.copyWith(color: c.label)),
+          ),
           if (subtitle != null)
             DefaultTextStyle.merge(
               style: AppText.subheadline.copyWith(color: c.labelSecondary),
@@ -36,7 +41,31 @@ class LargeTitle extends StatelessWidget {
   }
 }
 
-/// Barra de abas flutuante, em vidro, sobre o conteúdo.
+/// Botão redondo do topo da tela (ex.: "Ajustes", "Nova recorrente"): 36 dp de
+/// desenho e 48 dp de alvo de toque.
+class AppBarAction extends StatelessWidget {
+  const AppBarAction({super.key, required this.tooltip, required this.icon, required this.onPressed});
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    icon: Icon(icon, size: 20),
+    style: IconButton.styleFrom(
+      backgroundColor: context.colors.fillSecondary,
+      fixedSize: const Size(36, 36),
+      minimumSize: const Size(36, 36),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    onPressed: onPressed,
+  );
+}
+
+/// Barra de abas flutuante, em vidro, sobre o conteúdo. A fonte do sistema cresce até
+/// 1,3x aqui (a barra fica sempre à vista); a altura acompanha.
 class GlassTabBar extends StatelessWidget {
   const GlassTabBar({super.key, required this.items, required this.selected, required this.onChanged});
 
@@ -47,6 +76,10 @@ class GlassTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: _bar(c));
+  }
+
+  Widget _bar(AppColors c) {
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 8),
@@ -98,19 +131,23 @@ class GlassTabBar extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          height: 52,
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
           decoration: BoxDecoration(
             color: on ? c.fillSecondary : const Color(0x00000000),
             borderRadius: BorderRadius.circular(26),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 24, color: color),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.xxs),
               Text(
                 label,
-                style: AppText.caption2.copyWith(color: color, fontWeight: FontWeight.w600),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption1.copyWith(color: color, fontWeight: FontWeight.w600),
               ),
             ],
           ),

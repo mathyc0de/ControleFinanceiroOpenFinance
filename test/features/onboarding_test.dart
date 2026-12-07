@@ -35,7 +35,7 @@ void main() {
     expect((await store.load())!.clientSecret, 'segredo');
     // a tela inicial sincroniza ao abrir
     expect(find.text('dezembro de 2026'), findsOneWidget); // subtítulo do título grande "Mês atual"
-    expect(find.textContaining('Atualizado em 04/12/2026'), findsOneWidget);
+    expect(find.textContaining('Atualizado hoje às'), findsOneWidget);
     expect(find.textContaining('· 1 aviso'), findsOneWidget);
     expect(find.text('Informe o salário'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'R\$\u00a030,00');

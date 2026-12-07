@@ -22,6 +22,13 @@ void main() {
     expect(shortDate(''), '');
     expect(longMonthLabel('2026-03'), 'março de 2026');
     expect(shortDateTime(DateTime(2026, 12, 4, 18, 5)), '04/12/2026 18:05');
+    final now = DateTime(2026, 12, 4, 20);
+    expect(relativeDateTime(DateTime(2026, 12, 4, 18, 5), now), 'hoje às 18:05');
+    expect(relativeDateTime(DateTime(2026, 12, 3, 23, 59), now), 'ontem às 23:59');
+    expect(relativeDateTime(DateTime(2026, 11, 30, 8), now), 'em 30/11 às 08:00');
+    expect(relativeDateTime(DateTime(2025, 12, 31, 8), now), 'em 31/12/2025 às 08:00');
+    expect(monthName('2026-03'), 'março');
+    expect(capitalized('março'), 'Março');
   });
 
   test('valores', () {

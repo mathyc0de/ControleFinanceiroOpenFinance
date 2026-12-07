@@ -1,6 +1,7 @@
 // Aba "Resumo" (Pluggy simulada, dados sintéticos).
 
 import 'package:controle_financeiro/data/credentials.dart';
+import 'package:controle_financeiro/ui/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +24,7 @@ void main() {
     expect(textOf(tester, 'kpiPrevious'), 'R\$\u00a0380,00');
     expect(textOf(tester, 'kpiIncome'), 'R\$\u00a00,00');
     expect(find.textContaining('mês anterior R\$\u00a0380,00 · -R\$\u00a0230,00'), findsOneWidget);
-    final top = tester.widgetList<ListTile>(find.ancestor(of: find.text('1'), matching: find.byType(ListTile)));
-    expect((top.single.title! as Text).data, 'Notebook 3/5');
+    expect(tester.widget<AmountTile>(find.byKey(const Key('top-0'))).title, 'Notebook 3/5');
     expect(find.text('Gastos × entradas — últimos 12 meses'), findsOneWidget);
 
     await tester.tap(find.text('Ver tabela'));

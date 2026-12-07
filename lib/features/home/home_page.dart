@@ -74,16 +74,8 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
     final c = context.colors;
     final syncing = ref.watch(syncControllerProvider);
     final scrolled = _scrolled[_tab];
-    Widget action(String tooltip, IconData icon, Widget page) => Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: IconButton(
-        tooltip: tooltip,
-        icon: Icon(icon, size: 20),
-        style: IconButton.styleFrom(backgroundColor: c.fillSecondary, fixedSize: const Size(36, 36)),
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-        onPressed: () => _open(page),
-      ),
-    );
+    Widget action(String tooltip, IconData icon, Widget page) =>
+        AppBarAction(tooltip: tooltip, icon: icon, onPressed: () => _open(page));
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
@@ -111,7 +103,13 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
             ),
             AppBar(
               backgroundColor: const Color(0x00000000),
-              leading: syncing ? const Center(child: Spinner(radius: 9)) : null,
+              // com o título grande à vista, a linha do sync já diz "Sincronizando…"
+              leading: syncing && scrolled
+                  ? Semantics(
+                      label: 'Sincronizando',
+                      child: const Center(child: Spinner()),
+                    )
+                  : null,
               title: AnimatedOpacity(
                 opacity: scrolled ? 1 : 0,
                 duration: const Duration(milliseconds: 150),
@@ -120,7 +118,7 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
               actions: [
                 action('Recorrentes', Icons.event_repeat_rounded, const RecurringsPage()),
                 action('Configurar Pluggy', Icons.settings_rounded, const ConfigPage()),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.xs),
               ],
             ),
           ],

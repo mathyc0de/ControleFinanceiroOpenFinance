@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Itens: R\$\u00a0280,00 (2 itens)'), findsOneWidget);
 
     // a parcela 3/5 da mesma compra, na próxima fatura, também sai
-    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
     expect(find.text('Itens: R\$\u00a050,00 (1 item)'), findsOneWidget);
     expect(find.textContaining('parcela 3/5'), findsOneWidget);

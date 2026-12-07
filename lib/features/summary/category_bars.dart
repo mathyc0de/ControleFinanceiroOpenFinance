@@ -35,14 +35,14 @@ class CategoryBars extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(r.category)),
-                    Text(
-                      brl(r.current),
-                      style: AppText.body.copyWith(fontWeight: FontWeight.w600, fontFeatures: tabular),
-                    ),
-                  ],
+                LabelValue(
+                  labelText: r.category,
+                  labelStyle: AppText.body.copyWith(color: c.label),
+                  label: Text(r.category, style: AppText.body.copyWith(color: c.label)),
+                  value: Text(
+                    brl(r.current),
+                    style: AppText.body.copyWith(color: c.label, fontWeight: FontWeight.w600, fontFeatures: tabular),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 LayoutBuilder(

@@ -18,13 +18,12 @@ class RecurringsPage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Recorrentes'),
         actions: [
-          IconButton(
+          AppBarAction(
             tooltip: 'Nova recorrente',
-            icon: const Icon(Icons.add_rounded, size: 22),
-            style: IconButton.styleFrom(backgroundColor: c.fillSecondary, fixedSize: const Size(36, 36)),
+            icon: Icons.add_rounded,
             onPressed: () => openRecurringForm(context),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.xs),
         ],
       ),
       body: switch (data) {
@@ -58,15 +57,16 @@ class RecurringsPage extends ConsumerWidget {
               footer: 'A cobrança real substitui a prevista quando chega.',
               children: [
                 for (final r in d.recurrings)
-                  ListTile(
+                  AmountTile(
                     key: Key('recurring-${r.id}'),
                     leading: IconTile(r.isCard ? Icons.credit_card_rounded : Icons.account_balance_rounded),
-                    title: Text(r.name),
+                    title: r.name,
                     subtitle: Text(
                       '${d.accounts[r.accountId] == null ? 'conta removida' : accountLabel(r.accountType, d.accounts[r.accountId]!.name)}'
                       ' · reconhece "${r.matchText}"',
                     ),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(brl(r.amount)), const Chevron()]),
+                    amount: brl(r.amount),
+                    trailing: const Chevron(),
                     onTap: () => openRecurringForm(context, editing: r),
                   ),
               ],

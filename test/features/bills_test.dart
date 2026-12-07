@@ -30,7 +30,7 @@ void main() {
     expect(find.text('Itens: R\$\u00a0380,00 (3 itens)'), findsOneWidget);
     expect(find.textContaining('parcela 2/5'), findsOneWidget);
 
-    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
     expect(find.text('Próxima fatura — vence em jan/2027 (aberta, fecha em 01/01)'), findsOneWidget);
     expect(find.text('Total previsto'), findsOneWidget);
@@ -53,7 +53,7 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a0100,00'); // dez: a real
     expect(find.textContaining('prevista'), findsNothing);
 
-    await tester.tap(find.text('Próxima · jan/2027'));
+    await tester.tap(find.text('Próxima · jan'));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a0100,00');
     expect(find.text('Notebook 2/10'), findsOneWidget);
@@ -68,7 +68,7 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a00,00');
-    await tester.tap(find.text('Atual · dez/2026'));
+    await tester.tap(find.text('Atual · dez'));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('billTotal'))).data, 'R\$\u00a00,00');
   });

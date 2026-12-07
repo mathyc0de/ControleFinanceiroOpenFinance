@@ -47,12 +47,14 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
         initialValue: v.month,
         onSelected: (m) => setState(() => _month = m),
         itemBuilder: (_) => [for (final m in v.months) PopupMenuItem(value: m, child: Text(monthLabel(m)))],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: minTapTarget),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(longMonthLabel(v.month), style: AppText.subheadline.copyWith(color: c.accent)),
+              Flexible(
+                child: Text(longMonthLabel(v.month), style: AppText.subheadline.copyWith(color: c.accent)),
+              ),
               Icon(Icons.expand_more_rounded, size: 18, color: c.accent),
             ],
           ),
@@ -115,7 +117,8 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
             ? [const ListTile(title: Text('Nenhum gasto neste mês.'))]
             : [
                 for (final (i, r) in v.top.indexed)
-                  ListTile(
+                  AmountTile(
+                    key: Key('top-$i'),
                     leading: SizedBox(
                       width: 24,
                       child: Text(
@@ -124,9 +127,9 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
                         style: AppText.headline.copyWith(color: c.labelSecondary, fontFeatures: tabular),
                       ),
                     ),
-                    title: Text(r.counterparty),
+                    title: r.counterparty,
                     subtitle: Text(plural(r.count, 'transação', 'transações')),
-                    trailing: Text(brl(r.total)),
+                    amount: brl(r.total),
                   ),
               ],
       ),
@@ -145,19 +148,18 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
             ? [const ListTile(title: Text('Nenhuma fatura oficial ainda.'))]
             : [
                 for (final r in v.checks)
-                  ListTile(
+                  AmountTile(
                     leading: r.matches
                         ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
                         : const IconTile(Icons.info_rounded, tone: Tone.warning),
-                    title: Text(
-                      monthLabel(r.billMonth) +
-                          (cards.length > 1 ? ' · ${data.accountLabelOf(r.accountId, accountTypeCredit)}' : ''),
-                    ),
+                    title:
+                        monthLabel(r.billMonth) +
+                        (cards.length > 1 ? ' · ${data.accountLabelOf(r.accountId, accountTypeCredit)}' : ''),
                     subtitle: Text(
                       'transações ${brl(r.transactions)}'
                       '${r.matches ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
                     ),
-                    trailing: Text(brl(r.total)),
+                    amount: brl(r.total),
                   ),
               ],
       ),
