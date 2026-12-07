@@ -62,8 +62,8 @@ class Bills extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Marcações do usuário. `key` é o `itemKey` (compra parcelada inteira) ou o id da
-/// transação (à vista, Pix, débito).
+/// Marcações do usuário. `key` é o `itemKey`: a compra parcelada inteira (`purchaseKey`)
+/// ou `id:` + o id da transação (à vista, Pix, débito).
 @DataClassName('UserMarkRow')
 class UserMarks extends Table {
   TextColumn get key => text()();
@@ -164,15 +164,58 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// v2: tabela de preferências (salário).
+  /// v3: chave nova do "Não contar" nas compras parceladas (`purchaseKey`); o schema
+  /// não muda, só as marcações antigas são convertidas (`_migrateMarkKeysV3`).
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(settings);
+      if (from < 3) await _migrateMarkKeysV3();
     },
   );
+
+  /// Converte as marcações de compras parceladas da chave da v2 (com a data da compra ou
+  /// o valor arredondado) para a chave atual, a partir das transações guardadas. Cada
+  /// chave antiga vira a chave nova de cada parcela que ela marcava; se duas antigas
+  /// caem na mesma nova, vale a alteração mais recente. Chaves sem nenhuma transação
+  /// guardada ficam como estão (não casam com nada, mas não se perde o registro).
+  Future<void> _migrateMarkKeysV3() async {
+    final marks = [
+      for (final m in await select(userMarks).get())
+        if (!m.key.startsWith('id:')) m,
+    ]..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    if (marks.isEmpty) return;
+    final byOldKey = <String, Set<String>>{};
+    for (final t in await allTransactions()) {
+      final old = _purchaseKeyV2(t);
+      if (old.isNotEmpty) (byOldKey[old] ??= {}).add(purchaseKey(t));
+    }
+    for (final m in marks) {
+      final keys = byOldKey[m.key];
+      if (keys == null) continue;
+      for (final k in keys) {
+        await into(
+          userMarks,
+        ).insertOnConflictUpdate(UserMarksCompanion.insert(key: k, ignored: Value(m.ignored), updatedAt: m.updatedAt));
+      }
+      await (delete(userMarks)..where((u) => u.key.equals(m.key))).go();
+    }
+  }
+
+  /// A chave da compra parcelada até a v2 (só para a migração).
+  static String _purchaseKeyV2(Tx t) {
+    if (!t.isInstallment) return '';
+    final base = baseDescription(t.description).toLowerCase();
+    final total = t.totalInstallments?.toString() ?? '';
+    if (t.purchaseDate.isNotEmpty) {
+      final pd = t.purchaseDate.length >= 10 ? t.purchaseDate.substring(0, 10) : t.purchaseDate;
+      return [t.accountId, pd, total, base].join('|');
+    }
+    return [t.accountId, base, total, t.amount.abs().round()].join('|');
+  }
 
   // ------------------------------------------------------------ leitura
 

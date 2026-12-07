@@ -205,8 +205,17 @@ class MarkActions {
   final Ref _ref;
 
   /// "Não contar" (#15). A chave é o `itemKey`: a compra parcelada inteira ou só o item.
+  /// Desmarcar apaga todas as marcações que valem para o item: numa parcela, a marcação
+  /// pode ter sido feita em outra parcela da mesma compra, com outro valor.
   Future<void> setIgnored(ClassifiedTx t, bool ignored) async {
-    await _ref.read(databaseProvider).setIgnored(t.key, ignored);
+    final db = _ref.read(databaseProvider);
+    if (ignored) {
+      await db.setIgnored(t.key, true);
+    } else {
+      for (final k in {t.key, ...IgnoredMarks(await db.ignoredKeys()).of(t.tx)}) {
+        await db.setIgnored(k, false);
+      }
+    }
     _ref.invalidate(localDataProvider);
   }
 

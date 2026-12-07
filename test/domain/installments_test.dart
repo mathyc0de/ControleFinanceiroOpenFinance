@@ -126,13 +126,16 @@ void main() {
       parcel('b1', 1, 4, '2026-12', pd: '2026-11-05T12:00:00Z'),
     ];
     final p = projectedInstallments(txs, bills, today);
-    expect({for (final t in p) (t.id, t.billMonth)}, {
-      ('prevista:a2:3', '2027-01'),
-      ('prevista:a2:4', '2027-02'),
-      ('prevista:b1:2', '2027-01'),
-      ('prevista:b1:3', '2027-02'),
-      ('prevista:b1:4', '2027-03'),
-    });
+    expect(
+      {for (final t in p) (t.id, t.billMonth)},
+      {
+        ('prevista:a2:3', '2027-01'),
+        ('prevista:a2:4', '2027-02'),
+        ('prevista:b1:2', '2027-01'),
+        ('prevista:b1:3', '2027-02'),
+        ('prevista:b1:4', '2027-03'),
+      },
+    );
   });
 
   test('1ª parcela com juros (diferença ≥ R\$ 1): não duplica a parcela que já veio', () {
@@ -148,10 +151,9 @@ void main() {
       parcel('a2', 2, 3, '2027-01'),
     ];
     final p = projectedInstallments(txs, bills, today);
-    expect({for (final t in p) (t.id, t.billMonth)}, {
-      ('prevista:a2:3', '2027-02'),
-      ('prevista:b1:2', '2027-01'),
-      ('prevista:b1:3', '2027-02'),
-    });
+    expect(
+      {for (final t in p) (t.id, t.billMonth)},
+      {('prevista:a2:3', '2027-02'), ('prevista:b1:2', '2027-01'), ('prevista:b1:3', '2027-02')},
+    );
   });
 }

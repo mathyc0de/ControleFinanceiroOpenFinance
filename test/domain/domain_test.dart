@@ -237,11 +237,61 @@ void main() {
       pd: d2.purchaseDate,
     );
     expect(purchaseKey(other), isNot(purchaseKey(d2)));
-    // centavos diferentes na 1ª parcela não separam a compra
-    expect(purchaseKey(d2.copyWith(amount: 100.07)), purchaseKey(d2));
-    // sem data da compra: usa descrição + nº de parcelas + valor
+    // a data da compra não entra na chave (há banco que a muda entre as parcelas)
+    expect(purchaseKey(j1.copyWith(purchaseDate: '2026-11-13T20:00:00Z')), purchaseKey(d2));
     expect(purchaseKey(d2.copyWith(purchaseDate: '')), purchaseKey(j1.copyWith(purchaseDate: '')));
+    // centavos diferentes na 1ª parcela não separam a compra na hora de casar a marcação
+    final cents = d2.copyWith(amount: 100.07);
+    expect(classifyTx(cents, ignoredKeys: {itemKey(d2)}).isIgnored, isTrue);
+    expect(classifyTx(d2, ignoredKeys: {itemKey(cents)}).isIgnored, isTrue);
     expect(baseDescription('Loja X 12/12'), 'Loja X');
+  });
+
+  test('"Não contar" numa parcela vale para a compra inteira mesmo se o banco muda a data da compra', () {
+    final p2 = rowById('d2'); // 2/10, compra em 13/10
+    final p3 = rowById('j1').copyWith(purchaseDate: '2026-11-13T00:00:00Z'); // 3/10, o banco mudou a data
+    final cs = classifyAll([p2, p3], ignoredKeys: {itemKey(p2)});
+    expect(cs.map((c) => c.isIgnored), [true, true]);
+    final projected = projectedInstallments(cs, bills, today);
+    expect(projected, isNotEmpty);
+    expect(projected.every((t) => t.isIgnored), isTrue); // inclusive as previstas
+  });
+
+  test('"Não contar": compras diferentes na mesma loja e no mesmo dia não se misturam', () {
+    Tx p(String id, int n, String bill, double amount) => tx(
+      id,
+      'CREDIT',
+      '2026-11-10T12:00:00Z',
+      amount,
+      desc: 'Loja $n/3',
+      paymentType: 'INSTALLMENT',
+      billMonth: bill,
+      inst: n,
+      total: 3,
+      pd: '2026-11-10T12:00:00Z',
+    );
+    final a = p('a', 1, '2026-12', 100);
+    final b = p('b', 1, '2026-12', 40);
+    expect(itemKey(a), isNot(itemKey(b)));
+    expect(classifyAll([a, b], ignoredKeys: {itemKey(a)}).map((c) => c.isIgnored), [true, false]);
+    // a mesma compra com centavos de arredondamento diferentes (33,50 e 33,49) é uma só
+    final c1 = p('c1', 1, '2026-12', 33.50).copyWith(purchaseDate: '');
+    final c2 = p('c2', 2, '2027-01', 33.49).copyWith(purchaseDate: '');
+    expect(classifyAll([c1, c2], ignoredKeys: {itemKey(c1)}).map((c) => c.isIgnored), [true, true]);
+    expect(classifyAll([c1, c2], ignoredKeys: {itemKey(c2)}).map((c) => c.isIgnored), [true, true]);
+    // 1ª parcela com juros (101,50; as outras 100): ainda a mesma compra
+    final j1 = p('j1', 1, '2026-12', 101.50);
+    final j2 = p('j2', 2, '2027-01', 100);
+    expect(classifyAll([j1, j2], ignoredKeys: {itemKey(j1)}).map((c) => c.isIgnored), [true, true]);
+  });
+
+  test('marcações que valem para um item (para desmarcar a compra inteira)', () {
+    final d2 = rowById('d2');
+    final j1 = rowById('j1').copyWith(amount: 99.99);
+    final marks = IgnoredMarks({itemKey(d2), 'id:d1', 'outra'});
+    expect(marks.of(j1), [itemKey(d2)]);
+    expect(marks.of(rowById('d1')), ['id:d1']);
+    expect(marks.of(rowById('r0')), isEmpty);
   });
 
   test('"Não contar" numa parcela tira a compra inteira da previsão e dos gastos, mas fica na conferência', () {
