@@ -1,0 +1,180 @@
+/// Moldura das telas: título grande, barra de abas, indicador de atividade e avisos.
+library;
+
+import 'dart:ui' show ImageFilter;
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/colors.dart';
+import '../theme/typography.dart';
+
+/// Título grande de uma aba, com subtítulo (texto ou um controle).
+class LargeTitle extends StatelessWidget {
+  const LargeTitle(this.title, {super.key, this.subtitle});
+
+  final String title;
+  final Widget? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: AppText.largeTitle.copyWith(color: c.label)),
+          if (subtitle != null)
+            DefaultTextStyle.merge(
+              style: AppText.subheadline.copyWith(color: c.labelSecondary),
+              child: subtitle!,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra de abas flutuante, em vidro, sobre o conteúdo.
+class GlassTabBar extends StatelessWidget {
+  const GlassTabBar({super.key, required this.items, required this.selected, required this.onChanged});
+
+  final List<(IconData, String)> items;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: [BoxShadow(color: c.glassShadow, blurRadius: 24, offset: const Offset(0, 8))],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: c.materialBar,
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(color: c.separator.withValues(alpha: 0.15), width: 0.5),
+                    ),
+                    child: Row(
+                      children: [
+                        for (final (i, (icon, label)) in items.indexed)
+                          Expanded(child: _tab(c, icon, label, i == selected, () => onChanged(i))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(AppColors c, IconData icon, String label, bool on, VoidCallback onTap) {
+    final color = on ? c.accent : c.label;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 52,
+          decoration: BoxDecoration(
+            color: on ? c.fillSecondary : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: AppText.caption2.copyWith(color: color, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Indicador de atividade (o "spinner" do iOS).
+class Spinner extends StatelessWidget {
+  const Spinner({super.key, this.radius = 10});
+
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) =>
+      CupertinoActivityIndicator(radius: radius, color: context.colors.labelSecondary);
+}
+
+/// Faixa de aviso ou erro (amarela ou vermelha), de cantos arredondados.
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner({
+    super.key,
+    required this.negative,
+    required this.icon,
+    required this.title,
+    required this.children,
+  });
+
+  final bool negative;
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      decoration: BoxDecoration(
+        color: negative ? c.negativeFill : c.warningFill,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 22, color: negative ? c.negative : c.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title, style: AppText.headline.copyWith(color: c.label)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          DefaultTextStyle.merge(
+            style: AppText.subheadline.copyWith(color: c.label),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+          ),
+        ],
+      ),
+    );
+  }
+}
