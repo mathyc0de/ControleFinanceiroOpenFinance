@@ -1,4 +1,4 @@
-// Porte de sheets/test/analytics.test.js (mesmos casos sintéticos).
+// Regras de domínio com casos sintéticos (nenhum dado real).
 import 'package:controle_financeiro/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 
-/// Passo a passo para obter as credenciais (adaptado do guia da planilha).
+/// Passo a passo para obter as credenciais.
 class CredentialsGuide extends StatelessWidget {
   const CredentialsGuide({super.key});
 

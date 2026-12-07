@@ -147,7 +147,7 @@ class Settings extends Table {
 const String _kSalary = 'salary';
 const String _kLock = 'lock_enabled';
 
-/// Quantas execuções o log guarda (como a aba Log da planilha).
+/// Quantas execuções o log guarda.
 const int syncLogKeep = 100;
 
 /// Quanto o aparelho já tem guardado (para a tela inicial).

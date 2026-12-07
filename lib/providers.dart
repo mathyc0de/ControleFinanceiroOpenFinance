@@ -236,7 +236,7 @@ class MarkActions {
   }
 }
 
-/// Tudo o que a aba Resumo mostra para um mês (igual à aba Resumo da planilha).
+/// Tudo o que a aba Resumo mostra para um mês.
 class SummaryView {
   const SummaryView({
     required this.month,

@@ -1,4 +1,4 @@
-/// Lógica pura do app (Dart, sem Flutter): porte de `sheets/src/Analytics.js`.
+/// Lógica pura do app (Dart, sem Flutter): classificação, ciclos de fatura, previsão e resumo.
 library;
 
 export 'categories.dart';

@@ -1,4 +1,4 @@
-/// Sincronização com a Pluggy: porte de `runSync_` (sheets/src/Main.js).
+/// Sincronização com a Pluggy: busca contas, transações e faturas e grava no banco local.
 ///
 /// - Um banco ou uma conta com erro não derruba os outros; o que falhou não é apagado
 ///   (o merge só remove pendentes das contas que sincronizaram agora).
@@ -66,7 +66,7 @@ class SyncResult {
 }
 
 /// Erro de um banco/conta para o log: a mensagem da Pluggy ou, num dado inesperado,
-/// a descrição do erro (como o `catch (e)` da planilha).
+/// a descrição do erro.
 String _message(Object e) => e is PluggyException ? e.message : '$e';
 
 class SyncService {
