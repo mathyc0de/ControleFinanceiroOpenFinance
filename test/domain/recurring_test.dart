@@ -187,4 +187,29 @@ void main() {
     expect(billView(base, bills, '2026-12', today, recurrings: [orphan]).predicted, isEmpty);
     expect(pendingBankRecurrings(base, [orphan], '2026-11', today), isEmpty);
   });
+
+  test('estorno no cartão com o texto da recorrente não é a cobrança real', () {
+    final txs = classifyAll([
+      tx(
+        'e',
+        'CREDIT',
+        '2026-11-12T12:00:00Z',
+        -39.9,
+        desc: 'Estorno Streaming X',
+        paymentType: 'SINGLE',
+        billMonth: '2026-12',
+      ),
+    ]);
+    const rec = Recurring(
+      id: 1,
+      name: 'Streaming',
+      amount: 39.9,
+      accountId: 'card',
+      accountType: 'CREDIT',
+      matchText: 'streaming x',
+    );
+    final bv = billView(txs, bills, '2026-12', today, includeCardEstimate: false, recurrings: [rec]);
+    expect(bv.predicted.map((r) => r.id), [1]);
+    expect(bv.total, approx(0)); // −39,90 do estorno + 39,90 previsto
+  });
 }

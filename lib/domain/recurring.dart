@@ -57,9 +57,10 @@ String foldText(String s) =>
 /// sem o sufixo de parcela.
 String defaultMatchText(ClassifiedTx t) => baseDescription(t.counterparty);
 
-/// A transação é a cobrança real desta recorrente (sem olhar o ciclo)?
+/// A transação é a cobrança real desta recorrente (sem olhar o ciclo)? Só uma saída
+/// conta: um estorno (crédito) com o mesmo texto não é a cobrança.
 bool matchesRecurring(ClassifiedTx t, Recurring r) {
-  if (t.accountId != r.accountId || !t.isListed || t.tx.isProjected) return false;
+  if (t.accountId != r.accountId || !t.isListed || t.tx.isProjected || t.value <= 0) return false;
   final key = foldText(r.matchText);
   if (key.isEmpty) return false;
   return foldText(t.description).contains(key) || foldText(t.counterparty).contains(key);
