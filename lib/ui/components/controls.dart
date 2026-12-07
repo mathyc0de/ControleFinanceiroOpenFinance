@@ -55,12 +55,7 @@ class ToggleRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            CupertinoSwitch(
-              value: value,
-              onChanged: onChanged,
-              activeTrackColor: c.positiveFill,
-              inactiveTrackColor: c.fill,
-            ),
+            CupertinoSwitch(value: value, onChanged: onChanged, activeTrackColor: c.accent, inactiveTrackColor: c.fill),
           ],
         ),
       ),

@@ -10,4 +10,5 @@ export 'components/dialogs.dart';
 export 'components/section.dart';
 export 'theme/colors.dart';
 export 'theme/theme.dart';
+export 'theme/tokens.dart';
 export 'theme/typography.dart';

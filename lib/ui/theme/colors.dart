@@ -4,6 +4,9 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 /// Cores semânticas (espelham as do iOS), com o verde-azulado do app como destaque.
+/// Texto secundário e destaque com contraste de pelo menos 4,5:1 sobre os fundos.
+/// Um verde só (`positive`) para "confere" e para as entradas do gráfico; o laranja
+/// (`warning`) fica só para avisos.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -23,7 +26,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.segmentSelected,
     required this.materialBar,
     required this.positive,
-    required this.positiveFill,
     required this.warning,
     required this.warningFill,
     required this.negative,
@@ -49,7 +51,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color segmentSelected;
   final Color materialBar;
   final Color positive;
-  final Color positiveFill;
   final Color warning;
   final Color warningFill;
   final Color negative;
@@ -59,14 +60,14 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color glassShadow;
 
   static const light = AppColors(
-    accent: Color(0xFF007D72),
+    accent: Color(0xFF006B62),
     onAccent: Color(0xFFFFFFFF),
-    accentFill: Color(0x1F007D72),
+    accentFill: Color(0x1F006B62),
     bgGrouped: Color(0xFFF2F2F7),
     bgElevated: Color(0xFFFFFFFF),
     bgTertiary: Color(0xFFF2F2F7),
     label: Color(0xFF000000),
-    labelSecondary: Color(0xFF6E6E73),
+    labelSecondary: Color(0xFF5E5E63),
     labelTertiary: Color(0xFF8E8E93),
     separator: Color(0x4A3C3C43),
     separatorOpaque: Color(0xFFC6C6C8),
@@ -74,14 +75,13 @@ class AppColors extends ThemeExtension<AppColors> {
     fillSecondary: Color(0x1F767680),
     segmentSelected: Color(0xFFFFFFFF),
     materialBar: Color(0xB8FFFFFF),
-    positive: Color(0xFF248A3D),
-    positiveFill: Color(0xFF34C759),
+    positive: Color(0xFF1E7B34),
     warning: Color(0xFFC93400),
     warningFill: Color(0x24FF9500),
     negative: Color(0xFFD70015),
     negativeFill: Color(0x1FFF3B30),
     chartSpent: Color(0xFF007AFF),
-    chartIncome: Color(0xFFC75C00),
+    chartIncome: Color(0xFF1E7B34),
     glassShadow: Color(0x1F000000),
   );
 
@@ -102,13 +102,12 @@ class AppColors extends ThemeExtension<AppColors> {
     segmentSelected: Color(0xFF636366),
     materialBar: Color(0xB81C1C1E),
     positive: Color(0xFF30D158),
-    positiveFill: Color(0xFF30D158),
     warning: Color(0xFFFF9F0A),
     warningFill: Color(0x33FF9F0A),
     negative: Color(0xFFFF453A),
     negativeFill: Color(0x33FF453A),
     chartSpent: Color(0xFF0A84FF),
-    chartIncome: Color(0xFFFF9F0A),
+    chartIncome: Color(0xFF30D158),
     glassShadow: Color(0x80000000),
   );
 
