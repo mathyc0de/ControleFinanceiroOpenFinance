@@ -86,6 +86,7 @@ ThemeData appTheme(Brightness brightness) {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: appFont,
     brightness: brightness,
     colorScheme: scheme,
     extensions: [c],

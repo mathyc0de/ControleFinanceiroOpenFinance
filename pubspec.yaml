@@ -31,3 +31,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Inter (SIL Open Font License 1.1, assets/fonts/inter/OFL.txt): o mesmo texto no
+  # Android e no iOS, e prints estáveis
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
+          weight: 700
