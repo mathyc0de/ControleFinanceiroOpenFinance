@@ -58,3 +58,4 @@ guarda os dois.
 - **Prints:** precisam de dados fictícios (modo demo ou banco semeado), nunca dados reais.
 - **Próximo passo:** executar. Primeiro a limpeza e a reorganização, depois os subagentes nas três
   frentes, depois o README com prints.
+- **Resultado (2026-12-07):** executado. Limpeza (8d00d78), 13 correções de bug, 14 commits de refactor, 14 de polimento da interface com modo demo e prints, e README novo.
