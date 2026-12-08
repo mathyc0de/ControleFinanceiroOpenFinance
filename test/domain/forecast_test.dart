@@ -26,12 +26,12 @@ void main() {
   test('previsão do próximo mês', () {
     final fc = forecastMonth(fixture(), bills, '2026-12', today, 5000);
     final lines = linesOf(fc);
-    expect(lines['Fatura do cartão — parcelas'], 100);
-    expect(lines['Fatura do cartão — outras compras já lançadas'], 250); // 300 − 50 (estorno)
+    expect(lines['Parcelas no cartão'], 100);
+    expect(lines['Outras compras no cartão'], 250); // 300 − 50 (estorno)
     expect(lines.containsKey('Fatura do cartão — compras que ainda vão entrar'), isFalse); // sem estimativa
     // média mensal da conta em ago–out: aluguel 1500 ×3 + padaria 90
-    expect(lines['Gastos na conta — estimativa'], approx((1500 * 3 + 90) / 3));
-    expect(lines.containsKey('Gastos na conta já feitos'), isFalse); // mês futuro
+    expect(lines['Outros gastos na conta'], approx((1500 * 3 + 90) / 3));
+    expect(lines.containsKey('Pix e débitos'), isFalse); // mês futuro
     expect(fc.total, approx(100 + 250 + 1530));
     expect(fc.remaining, approx(5000 - fc.total));
     expect(fc.cardItems.list.map((t) => t.id).toList()..sort(), ['d1', 'd2', 'd3']);
@@ -42,11 +42,11 @@ void main() {
   test('mês atual: fatura que vence no mês + conta já gasta + estimativa do resto do mês', () {
     final fc = forecastMonth(fixture(), bills, '2026-11', today, 5000);
     final lines = linesOf(fc);
-    expect(lines['Fatura do cartão — parcelas'], 0);
-    expect(lines['Fatura do cartão — outras compras já lançadas'], 900);
+    expect(lines['Parcelas no cartão'], 0);
+    expect(lines['Outras compras no cartão'], 900);
     expect(lines.containsKey('Fatura do cartão — compras que ainda vão entrar'), isFalse); // já fechou
-    expect(lines['Gastos na conta já feitos'], 1500); // aluguel de 05/11 (fatura paga é interna)
-    expect(lines['Gastos na conta — estimativa até o fim do mês'], approx(1530 * 10 / 30));
+    expect(lines['Pix e débitos'], 1500); // aluguel de 05/11 (fatura paga é interna)
+    expect(lines['Outros gastos na conta'], approx(1530 * 10 / 30));
     expect(fc.total, approx(900 + 1500 + 510));
     expect(fc.remaining, approx(5000 - 2910));
     // listas: o que já está lançado no mês, na fatura e na conta
@@ -58,10 +58,7 @@ void main() {
 
   test('previsão respeita as opções', () {
     final fc = forecastMonth(fixture(), bills, '2027-01', today, 5000, includeBankOther: false);
-    expect(fc.lines.map((l) => l.label), [
-      'Fatura do cartão — parcelas',
-      'Fatura do cartão — outras compras já lançadas',
-    ]);
+    expect(fc.lines.map((l) => l.label), ['Parcelas no cartão', 'Outras compras no cartão']);
     expect(fc.total, 100);
   });
 
@@ -72,9 +69,9 @@ void main() {
     expect(remainingMonthFraction('2026-11', '2026-11-30'), 0);
   });
 
-  test('fatura fechada aparece como fechada no detalhamento', () {
+  test('detalhamento: as parcelas dizem quantas são', () {
     final fc = forecastMonth(fixture(), bills, '2026-12', '2026-12-03', 0);
-    expect(fc.lines[0].detail, contains('fechada'));
+    expect(fc.lines[0].detail, matches(RegExp(r'^\d+ parcelas?$')));
   });
 
   test('fatura por cartão: cada um com o próprio ciclo; a soma bate com o total', () {
@@ -125,12 +122,11 @@ void main() {
     expect(t['d2']!.spend, 0);
     expect(t['j1']!.kind, TxKind.ignored); // a outra parcela da mesma compra
     final fc = forecastMonth(txs, bills, '2026-12', today, 5000);
-    expect(linesOf(fc)['Fatura do cartão — parcelas'], 0);
+    expect(linesOf(fc)['Parcelas no cartão'], 0);
     expect(fc.cardItems.ignoredTotal, 100);
     final d2 = fc.cardItems.list.firstWhere((i) => i.id == 'd2'); // continua listada (para poder desmarcar)
     expect(d2.isIgnored, isTrue);
     expect(fc.cardItems.total, 250);
-    expect(fc.lines[0].detail, contains('"Não contar" (R\$\u00a0100,00)'));
     expect(billView(txs, bills, '2027-01', today).installmentsTotal, 0); // vale p/ todas
     final dec = billCheck(txs, [
       ...bills,
@@ -144,10 +140,9 @@ void main() {
     expect(itemKey(rowById('d1')), 'id:d1');
     final txs = fixture(ignoredKeys: {'id:r3'});
     final fc = forecastMonth(txs, bills, '2026-11', today, 0);
-    expect(linesOf(fc)['Gastos na conta já feitos'], 0);
+    expect(linesOf(fc)['Pix e débitos'], 0);
     expect(fc.bankItems.ignoredTotal, 1500);
     expect(fc.bankItems.list.firstWhere((i) => i.id == 'r3').isIgnored, isTrue);
-    expect(fc.lines[0].detail, contains('"Não contar" (R\$\u00a01.500,00)'));
     expect(byId(txs)['r2']!.kind, TxKind.expense); // os outros meses do mesmo favorecido seguem contando
   });
 }

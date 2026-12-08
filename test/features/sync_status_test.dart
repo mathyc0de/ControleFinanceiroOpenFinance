@@ -15,12 +15,13 @@ void main() {
     final store = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'segredo', itemIds: [itemA]));
     await tester.pumpWidget(testApp(store));
     await tester.pumpAndSettle();
-    expect(find.text('até hoje · 2 itens'), findsOneWidget);
+    expect(find.text('2 itens'), findsOneWidget);
 
     await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('Atualizado hoje')); // a linha do sync abre o log
+    // com avisos, a linha do sync continua à vista, e o toque abre o log
+    await tester.tap(find.textContaining('Atualizado hoje'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Sincronizado com avisos'), findsNWidgets(2));
   });
@@ -43,6 +44,8 @@ void main() {
     await tester.pumpWidget(testApp(ok, httpClient: cardsHttp));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('syncWarnings')), findsNothing);
+    // sincronizado hoje e sem avisos: a linha "Atualizado…" nem aparece
+    expect(find.textContaining('Atualizado'), findsNothing);
 
     final bad = MemoryCredentialsStore(const Credentials(clientId: 'id', clientSecret: 'errado', itemIds: [itemA]));
     await tester.pumpWidget(const SizedBox());

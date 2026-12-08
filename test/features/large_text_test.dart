@@ -21,8 +21,8 @@ void main() {
     await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
 
-    // "Resta no mês": o valor desce para baixo do rótulo em vez de o rótulo quebrar
-    final label = tester.getRect(find.text('Salário líquido mensal'));
+    // gastos do mês: o valor desce para baixo do rótulo em vez de o rótulo quebrar letra a letra
+    final label = tester.getRect(find.text('Outras compras no cartão'));
     expect(label.width, greaterThan(100));
 
     for (final icon in [Icons.credit_card, Icons.bar_chart, Icons.calendar_month]) {

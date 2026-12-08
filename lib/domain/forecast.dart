@@ -149,12 +149,23 @@ Map<String, BillView> billViewsByCard(
 }
 
 class ForecastLine {
-  const ForecastLine({required this.label, required this.amount, required this.detail, required this.estimate});
+  const ForecastLine({
+    required this.label,
+    required this.amount,
+    this.detail = '',
+    required this.estimate,
+    this.card = false,
+  });
 
   final String label;
   final double amount;
+
+  /// Complemento curto do rótulo (ex.: "3 parcelas"); vazio quando o rótulo basta.
   final String detail;
   final bool estimate;
+
+  /// A linha vem da fatura do cartão que vence no mês.
+  final bool card;
 }
 
 class MonthForecast {
@@ -187,8 +198,6 @@ class MonthForecast {
   final List<Recurring> predicted;
 }
 
-String _names(List<Recurring> rs) => rs.map((r) => '${r.name} (${brl(r.amount)})').join(', ');
-
 /// Quanto sai em `target` ('YYYY-MM', mês-calendário de pagamento): o mês atual ou um
 /// mês futuro. Visão de caixa: o que sai da conta no mês.
 ///
@@ -217,49 +226,25 @@ MonthForecast forecastMonth(
   final bv = billView(txs, bills, target, today, recurrings: recurrings);
   bool bankDoneInMonth(ClassifiedTx t) => !t.isCard && t.month == target && t.localDate.compareTo(today) <= 0;
   final bankItems = ItemGroup.of(txs.where(bankDoneInMonth));
-  final ignoredTotal = _ignoredTotal([...bv.items.list, ...bankItems.list]);
-  final billNote = 'fatura que vence em ${monthLabel(target)}${bv.closed ? ' (fechada)' : ''}';
   lines
     ..add(
       ForecastLine(
-        label: 'Fatura do cartão — parcelas',
+        label: 'Parcelas no cartão',
         amount: bv.installmentsTotal,
-        detail:
-            '${plural(bv.installmentsCount, 'parcela', 'parcelas')}; $billNote'
-            '${ignoredTotal != 0 ? '; sem os itens marcados "Não contar" (${brl(ignoredTotal)})' : ''}',
+        detail: plural(bv.installmentsCount, 'parcela', 'parcelas'),
         estimate: false,
+        card: true,
       ),
     )
-    ..add(
-      ForecastLine(
-        label: 'Fatura do cartão — outras compras já lançadas',
-        amount: bv.othersTotal,
-        detail: 'compras à vista, estornos e encargos já na $billNote',
-        estimate: false,
-      ),
-    );
+    ..add(ForecastLine(label: 'Outras compras no cartão', amount: bv.othersTotal, estimate: false, card: true));
   if (bv.predicted.isNotEmpty) {
-    lines.add(
-      ForecastLine(
-        label: 'Fatura do cartão — recorrentes previstas',
-        amount: bv.predictedTotal,
-        detail: '${_names(bv.predicted)}; ainda não lançadas na fatura',
-        estimate: true,
-      ),
-    );
+    lines.add(ForecastLine(label: 'Recorrentes no cartão', amount: bv.predictedTotal, estimate: true, card: true));
   }
 
   // 2. gastos na conta já feitos no mês
   final bankDone = txs.where((t) => bankDoneInMonth(t) && t.kind == TxKind.expense).toList();
   if (target.compareTo(cur) <= 0) {
-    lines.add(
-      ForecastLine(
-        label: 'Gastos na conta já feitos',
-        amount: round2(sumOf(bankDone, (t) => t.spend)),
-        detail: '${bankDone.length} Pix/débitos em ${monthLabel(target)} até hoje',
-        estimate: false,
-      ),
-    );
+    lines.add(ForecastLine(label: 'Pix e débitos', amount: round2(sumOf(bankDone, (t) => t.spend)), estimate: false));
   }
 
   // 3. estimativa do que ainda vai sair na conta
@@ -282,11 +267,9 @@ MonthForecast forecastMonth(
     if (avgBank != 0 && fracM > 0) {
       lines.add(
         ForecastLine(
-          label: target == cur ? 'Gastos na conta — estimativa até o fim do mês' : 'Gastos na conta — estimativa',
+          label: 'Outros gastos na conta',
           amount: round2(avgBank * fracM),
-          detail:
-              'média mensal de ${monthLabel(pastM.last)} a ${monthLabel(pastM.first)} (${brl(avgBank)})'
-              '${fracM < 1 ? ' × ${(fracM * 100).round()}% do mês que falta' : ''}',
+          detail: 'média de ${plural(avgMonths, 'mês', 'meses')}',
           estimate: true,
         ),
       );
@@ -298,9 +281,8 @@ MonthForecast forecastMonth(
   if (bankPredicted.isNotEmpty) {
     lines.add(
       ForecastLine(
-        label: 'Conta — recorrentes previstas',
+        label: 'Recorrentes na conta',
         amount: round2(sumOf(bankPredicted, (r) => r.amount)),
-        detail: '${_names(bankPredicted)}; ainda não saíram em ${monthLabel(target)}',
         estimate: true,
       ),
     );

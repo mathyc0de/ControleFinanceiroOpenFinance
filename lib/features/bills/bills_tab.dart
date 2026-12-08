@@ -9,8 +9,9 @@ import '../transactions/item_sections.dart';
 import '../transactions/ledger_providers.dart';
 import 'bills_providers.dart';
 
-/// Aba "Faturas": a atual (vence no mês corrente) e a próxima, com os totais de
-/// todos os cartões, o recorte por cartão, o total oficial do banco e os itens.
+/// Aba "Faturas": a atual (vence no mês corrente) e a próxima, com o total de todos os
+/// cartões, a composição, o recorte por cartão e as compras. O total oficial do banco só
+/// aparece quando não bate com a soma.
 class BillsTab extends ConsumerStatefulWidget {
   const BillsTab({super.key});
 
@@ -57,25 +58,18 @@ class _BillsTabState extends ConsumerState<BillsTab> {
       Section(
         children: [
           HeroAmount(
-            label: '${b.closed ? screen.title : '${screen.title} (prevista)'} · vence em ${monthLabel(b.billMonth)}',
+            label: b.closed ? 'Total da fatura' : 'Total previsto',
             amount: brl(b.total),
             amountKey: const Key('billTotal'),
-            caption: [
-              if (status.isNotEmpty) capitalized(status),
-              if (!b.closed) 'outras compras ainda podem entrar',
-            ].join('; '),
+            caption: status.isEmpty ? null : capitalized(status),
           ),
-          if (b.officialTotal != null)
-            AmountRow(
-              label: 'Total oficial do banco',
-              value: brl(b.officialTotal!),
-              valueKey: const Key('billOfficial'),
-            ),
+          // o total oficial só aparece quando não bate com a soma das transações
+          if (b.officialTotal case final official? when (official - b.total).abs() > 0.01)
+            AmountRow(label: 'Total informado pelo banco', value: brl(official), valueKey: const Key('billOfficial')),
         ],
       ),
       Section(
         header: 'Composição',
-        total: brl(b.total),
         children: [
           AmountRow(
             label: 'Parcelas',
@@ -83,14 +77,10 @@ class _BillsTabState extends ConsumerState<BillsTab> {
             note: [
               plural(b.installmentsCount, 'parcela', 'parcelas'),
               if (b.items.list.where((t) => t.tx.isProjected).length case final n when n > 0)
-                '${plural(n, 'prevista', 'previstas')} (o banco ainda não mandou)',
-            ].join('; '),
+                plural(n, 'prevista', 'previstas'),
+            ].join(' · '),
           ),
-          AmountRow(
-            label: 'Outras compras já lançadas',
-            value: brl(b.othersTotal),
-            note: 'compras à vista, estornos e encargos',
-          ),
+          AmountRow(label: 'Outras compras', value: brl(b.othersTotal)),
           if (b.predicted.isNotEmpty)
             AmountRow(
               label: 'Recorrentes previstas',
@@ -109,20 +99,13 @@ class _BillsTabState extends ConsumerState<BillsTab> {
               AmountTile(
                 leading: const IconTile(Icons.credit_card_rounded),
                 title: accountLabel(accountTypeCredit, accounts[id]?.name ?? ''),
-                subtitle: Text(
-                  [
-                    billStatus(c),
-                    if (c.officialTotal != null) 'oficial ${brl(c.officialTotal!)}',
-                  ].where((s) => s.isNotEmpty).join(' · '),
-                ),
+                subtitle: billStatus(c).isEmpty ? null : Text(capitalized(billStatus(c))),
                 amount: brl(c.total),
               ),
           ],
         ),
-      if (b.predicted.isNotEmpty) PredictedSection(total: b.predictedTotal, predicted: b.predicted, accounts: accounts),
       ItemsSection(
-        header: 'Itens',
-        total: brl(b.items.total),
+        header: 'Compras',
         note: plural(b.items.count, 'item', 'itens'),
         items: b.items.list,
         accounts: accounts,

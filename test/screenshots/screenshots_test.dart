@@ -136,6 +136,9 @@ void main() {
   testWidgets('folha-nao-contar', (tester) async {
     _phone(tester);
     await _demo(tester);
+    // uma compra do cartão: a lista dela fica na aba Faturas
+    await tester.tap(find.byIcon(Icons.credit_card));
+    await tester.pumpAndSettle();
     final item = find.text('Restaurante Sabor Caseiro');
     await tester.scrollUntilVisible(item, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();

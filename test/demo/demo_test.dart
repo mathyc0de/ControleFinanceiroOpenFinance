@@ -39,8 +39,9 @@ void main() {
     expect(find.byKey(const Key('demoBadge')), findsOneWidget);
     expect(find.byKey(const Key('clientId')), findsNothing);
     expect(find.byKey(const Key('remaining')), findsOneWidget); // salário já informado
-    expect(find.textContaining('Atualizado hoje'), findsOneWidget);
-    expect(find.byKey(const Key('syncWarnings')), findsNothing); // sem avisos
+    // sincronizado agora e sem avisos: nem a linha "Atualizado…" nem o painel de avisos
+    expect(find.textContaining('Atualizado'), findsNothing);
+    expect(find.byKey(const Key('syncWarnings')), findsNothing);
     expect(find.text('Condomínio'), findsWidgets); // recorrente prevista (vence dia 20)
   });
 }

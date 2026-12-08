@@ -65,13 +65,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // c2 fecha dia 28: a fatura de jan está aberta e a cobrança ainda não veio
-    expect(find.text('Recorrentes previstas'), findsNWidgets(2)); // na composição e a seção
-    expect(find.byKey(const Key('predicted-1')), findsOneWidget);
+    expect(find.text('Recorrentes previstas'), findsOneWidget); // na composição, com o nome
+    expect(find.text('Streaming'), findsOneWidget);
     expect(money(textOf(tester, 'billTotal')), closeTo(before + 39.9, 0.001));
     // a de dez já fechou: sem prevista
     await tester.tap(find.text('Atual · dez'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('predicted-1')), findsNothing);
+    expect(find.text('Recorrentes previstas'), findsNothing);
   });
 
   testWidgets('marcar uma transação como recorrente: a real já chegou, então não fica prevista', (tester) async {
@@ -154,9 +154,9 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    expect(find.text('Conta — recorrentes previstas'), findsOneWidget);
+    expect(find.text('Recorrentes na conta'), findsOneWidget);
     expect(find.text('Estimativa'), findsWidgets);
-    expect(find.text('Aluguel (R\$\u00a01.200,00); ainda não saíram em dez/2026'), findsOneWidget);
+    expect(find.byKey(const Key('predicted-1')), findsOneWidget); // na lista das previstas
     expect(textOf(tester, 'total'), 'R\$\u00a01.230,00');
     expect(find.text('Conta · Banco Exemplo'), findsOneWidget);
     expect(find.text('Prevista'), findsOneWidget); // selo

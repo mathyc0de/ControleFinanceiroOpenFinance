@@ -131,11 +131,15 @@ class HeroAmount extends StatelessWidget {
     this.caption,
     this.progress,
     this.progressLabel,
+    this.action,
   });
 
   final String label;
   final String amount;
   final Key? amountKey;
+
+  /// Botão ao lado do rótulo (ex.: alterar o salário).
+  final Widget? action;
 
   /// O valor em vermelho (ex.: gastou mais que o salário).
   final bool negative;
@@ -156,9 +160,16 @@ class HeroAmount extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppText.subheadline.copyWith(color: c.labelSecondary, fontWeight: FontWeight.w600),
+                ),
+              ),
+              ?action,
+            ],
           ),
           const SizedBox(height: AppSpace.xxs),
           MediaQuery.withClampedTextScaling(

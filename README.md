@@ -22,7 +22,8 @@ armazenamento seguro do aparelho. Nenhum dado financeiro sai do telefone.
 - **Faturas:** a fatura atual e a próxima de cada cartão. Inclui as parcelas que o banco ainda não
   mandou, previstas a partir das anteriores.
 - **Resumo:** onde o dinheiro foi, por categoria e por favorecido, com a evolução dos gastos e das
-  entradas mês a mês. Também confere a soma das transações com o total oficial de cada fatura.
+  entradas mês a mês. Se a soma das transações de uma fatura não bater com o total oficial do banco,
+  ela aparece ali.
 - **"Não contar":** tira do cálculo um gasto que não é seu, como uma compra feita para outra pessoa. Numa
   compra parcelada, vale para todas as parcelas.
 - **Cobranças recorrentes:** assinaturas e contas fixas entram previstas até a cobrança chegar.

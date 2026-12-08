@@ -136,7 +136,11 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
       ),
       body: IndexedStack(
         index: _tab,
-        children: [_track(0, const MonthTab()), _track(1, const BillsTab()), _track(2, const SummaryTab())],
+        children: [
+          _track(0, MonthTab(onOpenBills: () => setState(() => _tab = 1))),
+          _track(1, const BillsTab()),
+          _track(2, const SummaryTab()),
+        ],
       ),
       bottomNavigationBar: GlassTabBar(
         selected: _tab,

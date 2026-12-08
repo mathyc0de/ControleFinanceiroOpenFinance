@@ -8,11 +8,11 @@ import '../../ui/format.dart';
 import '../home/tab_list.dart';
 import '../transactions/ledger_providers.dart';
 import 'category_bars.dart';
-import 'kpi_card.dart';
 import 'series_chart.dart';
 
-/// Aba "Resumo": gasto por categoria × mês anterior, maiores favorecidos, série de
-/// 12 meses e conferência das faturas, para o mês escolhido.
+/// Aba "Resumo", para o mês escolhido: o gasto (com o mês anterior ao lado), por
+/// categoria, os maiores favorecidos e a série de 12 meses. As faturas que não batem com
+/// o total oficial do banco aparecem no fim, só quando houver alguma.
 class SummaryTab extends ConsumerStatefulWidget {
   const SummaryTab({super.key});
 
@@ -66,49 +66,26 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
   List<Widget> _content(BuildContext context, Ledger data, SummaryView v, String today) {
     final c = context.colors;
     final cards = {for (final c in v.checks) c.accountId};
+    final mismatches = v.checks.where((r) => !r.matches).toList();
+    final previous = capitalized(monthName(monthAdd(v.month, -1)));
     return [
-      const SizedBox(height: AppSpace.sm),
-      KpiCard(
-        v.month == monthOf(today) ? 'Consumo em ${monthName(v.month)} até hoje' : 'Consumo em ${monthName(v.month)}',
-        v.spent,
-        valueKey: const Key('kpiSpent'),
-        lead: true,
-      ),
-      const SizedBox(height: AppSpace.sm),
-      IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: KpiCard(
-                '${capitalized(monthName(monthAdd(v.month, -1)))} (mês inteiro)',
-                v.previous,
-                valueKey: const Key('kpiPrevious'),
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(child: KpiCard('Entradas', v.income, valueKey: const Key('kpiIncome'))),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, 0),
-        child: Text(
-          'Pela data de cada compra. O "Gastos do mês" da aba Mês atual conta o cartão pela fatura '
-          'que vence no mês, por isso os valores diferem.',
-          style: AppText.footnote.copyWith(color: c.labelSecondary),
-        ),
+      Section(
+        children: [
+          HeroAmount(
+            label: v.month == monthOf(today) ? 'Gastos até hoje' : 'Gastos no mês',
+            amount: brl(v.spent),
+            amountKey: const Key('kpiSpent'),
+            caption: '$previous inteiro: ${brl(v.previous)}',
+          ),
+        ],
       ),
       Section(
         header: 'Por categoria',
-        total: brl(v.spent),
-        note: '${monthLabel(v.month)} × mês anterior',
         padded: v.categories.isNotEmpty,
         children: [if (v.categories.isEmpty) const EmptyRow('Nenhum gasto neste mês.') else CategoryBars(v.categories)],
       ),
       Section(
         header: 'Maiores favorecidos',
-        note: monthLabel(v.month),
         children: v.top.isEmpty
             ? [const EmptyRow('Nenhum gasto neste mês.')]
             : [
@@ -131,7 +108,6 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
       ),
       Section(
         header: 'Gastos × entradas',
-        note: 'até 12 meses, desde o primeiro com dados',
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.lg, AppSpace.lg, 0),
@@ -139,30 +115,23 @@ class _SummaryTabState extends ConsumerState<SummaryTab> {
           ),
         ],
       ),
-      Section(
-        header: 'Conferência das faturas',
-        footer:
-            'Total oficial da fatura × soma das transações atribuídas a ela (inclusive as "Não contar"); '
-            'até 1 centavo de diferença confere.',
-        children: v.checks.isEmpty
-            ? [const EmptyRow('Nenhuma fatura oficial ainda.')]
-            : [
-                for (final r in v.checks)
-                  AmountTile(
-                    leading: r.matches
-                        ? const IconTile(Icons.check_circle_rounded, tone: Tone.positive)
-                        : const IconTile(Icons.info_rounded, tone: Tone.warning),
-                    title:
-                        monthLabel(r.billMonth) +
-                        (cards.length > 1 ? ' · ${data.accountLabelOf(r.accountId, accountTypeCredit)}' : ''),
-                    subtitle: Text(
-                      'transações ${brl(r.transactions)}'
-                      '${r.matches ? ' · confere' : ' · diferença ${brl(r.difference)}'}',
-                    ),
-                    amount: brl(r.total),
-                  ),
-              ],
-      ),
+      // a conferência só aparece quando alguma fatura não bate com o total oficial
+      if (mismatches.isNotEmpty)
+        Section(
+          header: 'Faturas que não conferem',
+          footer: 'Total oficial do banco × soma das transações da fatura.',
+          children: [
+            for (final r in mismatches)
+              AmountTile(
+                leading: const IconTile(Icons.info_rounded, tone: Tone.warning),
+                title:
+                    monthLabel(r.billMonth) +
+                    (cards.length > 1 ? ' · ${data.accountLabelOf(r.accountId, accountTypeCredit)}' : ''),
+                subtitle: Text('diferença de ${brl(r.difference)}'),
+                amount: brl(r.total),
+              ),
+          ],
+        ),
     ];
   }
 }

@@ -11,10 +11,14 @@ import '../transactions/ledger_providers.dart';
 import 'month_providers.dart';
 import 'salary_dialog.dart';
 
-/// Aba "Mês atual": salário, gastos do mês, "Resta no mês", o detalhamento e os itens
-/// já lançados (fatura que vence no mês + Pix/débitos da conta).
+/// Aba "Mês atual": quanto resta do salário, de onde vêm os gastos do mês, as
+/// recorrentes que ainda vão sair e os Pix/débitos da conta. A lista da fatura do cartão
+/// fica na aba Faturas (`onOpenBills` leva até ela).
 class MonthTab extends ConsumerWidget {
-  const MonthTab({super.key});
+  const MonthTab({super.key, this.onOpenBills});
+
+  /// Abre a aba Faturas.
+  final VoidCallback? onOpenBills;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,6 +51,12 @@ class MonthTab extends ConsumerWidget {
               caption: 'de ${brl(fc.salary)} de salário',
               progress: fc.total / fc.salary,
               progressLabel: 'Gastos do mês em relação ao salário',
+              action: IconButton(
+                key: const Key('editSalary'),
+                tooltip: 'Alterar salário',
+                icon: Icon(Icons.edit_rounded, size: 20, color: c.accent),
+                onPressed: edit,
+              ),
             )
           else
             Padding(
@@ -64,92 +74,61 @@ class MonthTab extends ConsumerWidget {
                     style: AppText.subheadline.copyWith(color: c.labelSecondary),
                   ),
                   const SizedBox(height: AppSpace.md),
-                  FilledButton.tonal(onPressed: edit, child: const Text('Informe o salário')),
+                  FilledButton.tonal(
+                    key: const Key('editSalary'),
+                    onPressed: edit,
+                    child: const Text('Informe o salário'),
+                  ),
                 ],
               ),
             ),
-          AmountRow(
-            label: 'Salário líquido mensal',
-            value: hasSalary ? brl(fc.salary) : '—',
-            trailing: IconButton(
-              key: const Key('editSalary'),
-              tooltip: 'Alterar salário',
-              icon: const Icon(Icons.edit_rounded, size: 20),
-              onPressed: edit,
-            ),
-          ),
-          AmountRow(label: 'Gastos do mês', value: brl(fc.total), valueKey: const Key('total'), bold: true),
         ],
       ),
       Section(
-        header: 'Detalhamento dos gastos',
+        header: 'Gastos do mês',
         total: brl(fc.total),
+        totalKey: const Key('total'),
         children: [
           for (final l in fc.lines)
             AmountTile(
               title: l.label,
-              subtitle: l.estimate
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xxs),
-                      child: Wrap(
-                        spacing: AppSpace.sm,
-                        runSpacing: AppSpace.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Pill('Estimativa', tone: Tone.accent),
-                          Text(l.detail),
-                        ],
-                      ),
-                    )
-                  : Text(l.detail),
+              subtitle: _lineNote(l),
               amount: brl(l.amount),
+              trailing: l.card && onOpenBills != null ? const Chevron() : null,
+              onTap: l.card ? onOpenBills : null,
             ),
         ],
       ),
-      if (fc.predicted.isNotEmpty)
-        PredictedSection(
-          total: round2(sumOf(fc.predicted, (r) => r.amount)),
-          predicted: fc.predicted,
-          accounts: accounts,
-        ),
-      _itemSection(
-        'Fatura do cartão',
-        'vence em ${monthLabel(fc.month)}',
-        fc.cardItems,
-        accounts,
-        'Nenhuma compra nesta fatura.',
-      ),
-      _itemSection(
-        'Pix e débitos da conta',
-        'até hoje',
-        fc.bankItems,
-        accounts,
-        'Nenhum Pix ou débito neste mês.',
+      if (fc.predicted.isNotEmpty) PredictedSection(predicted: fc.predicted, accounts: accounts),
+      ItemsSection(
+        header: 'Pix e débitos da conta',
+        total: brl(fc.bankItems.total),
+        note: [
+          plural(fc.bankItems.count, 'item', 'itens'),
+          if (fc.bankItems.ignoredTotal != 0) '+ ${brl(fc.bankItems.ignoredTotal)} em "Não contar"',
+        ].join(' · '),
         footer: 'Toque num item para não contar ou marcar como recorrente.',
+        items: fc.bankItems.list,
+        accounts: accounts,
+        empty: 'Nenhum Pix ou débito neste mês.',
       ),
     ];
   }
 
-  /// "Fatura do cartão ........ R$ 120,00" / "vence em dez/2026 · 3 itens · + R$ 50,00
-  /// em "Não contar"" e a lista.
-  Widget _itemSection(
-    String title,
-    String when,
-    ItemGroup group,
-    Map<String, Account> accounts,
-    String empty, {
-    String? footer,
-  }) => ItemsSection(
-    header: title,
-    total: brl(group.total),
-    note: [
-      when,
-      plural(group.count, 'item', 'itens'),
-      if (group.ignoredTotal != 0) '+ ${brl(group.ignoredTotal)} em "Não contar"',
-    ].join(' · '),
-    footer: footer,
-    items: group.list,
-    accounts: accounts,
-    empty: empty,
-  );
+  /// "3 parcelas" e/ou o selo "Estimativa"; nada quando o rótulo basta.
+  static Widget? _lineNote(ForecastLine l) {
+    if (!l.estimate) return l.detail.isEmpty ? null : Text(l.detail);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xxs),
+      child: Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Pill('Estimativa', tone: Tone.accent),
+          if (l.detail.isNotEmpty) Text(l.detail),
+        ],
+      ),
+    );
+  }
 }
