@@ -112,8 +112,9 @@ publicação em loja, categoria própria e regras de categorização, LLM e vár
 - **Parcelas que o banco ainda não mandou:** há banco que só envia cada parcela quando ela entra na fatura
   (a "1/10" sozinha). O app prevê as que faltam com o valor da última conhecida, uma por fatura, só nas
   faturas abertas, marcadas "prevista"; a real substitui a prevista quando chega. A parcela é reconhecida
-  por cartão + descrição + total + número + valor (±R$ 1), sem a data da compra (há banco que a muda
-  entre parcelas). Ficam fora do resumo e das recorrentes; "Não contar" na compra vale para elas.
+  por cartão + descrição + total + número + fatura esperada (a da 1ª parcela + n − 1 meses), sem a data
+  da compra (há banco que a muda entre parcelas) e sem exigir o mesmo valor (a 1ª pode ter juros); duas
+  compras iguais no mesmo ciclo são separadas pelo valor mais próximo. Ficam fora do resumo e das recorrentes; "Não contar" na compra vale para elas.
 
 **Orçamento.**
 - Um limite por **categoria da Pluggy** (traduzida por `categoryPt`); sem categoria → "Outros".

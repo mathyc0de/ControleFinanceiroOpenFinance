@@ -2,17 +2,13 @@ name: app
 
 on:
   push:
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths-ignore: ['**.md', 'docs/**', 'plans/**']
   pull_request:
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths-ignore: ['**.md', 'docs/**', 'plans/**']
 
 env:
   # mesma versão do ambiente local, para o analyze bater
   FLUTTER_VERSION: 3.50.1
-
-defaults:
-  run:
-    working-directory: app
 
 jobs:
   test:
@@ -25,7 +21,11 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze --fatal-infos
+      # o db.g.dart versionado tem de bater com as tabelas do db.dart (o gerador escreve
+      # com 80 colunas; o repositório guarda formatado com as 120 do projeto)
+      - run: dart run build_runner build -d && dart format lib/data/db.g.dart && git diff --exit-code lib/data/db.g.dart
       - run: flutter test
 
   android:
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: controle-financeiro-apk-${{ github.sha }}
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
           if-no-files-found: error
 
