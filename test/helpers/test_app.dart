@@ -1,11 +1,12 @@
 // O app montado para os testes de tela: banco em memória, relógio fixo e Pluggy simulada.
-import 'package:controle_financeiro/app/app.dart';
-import 'package:controle_financeiro/app/providers.dart';
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/data/device_auth.dart';
-import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/app/app.dart';
+import 'package:financasync/app/providers.dart';
+import 'package:financasync/data/app_icon.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/data/device_auth.dart';
+import 'package:financasync/data/pluggy_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -31,6 +32,19 @@ class FakeAuth implements DeviceAuth {
   }
 }
 
+/// Troca de ícone simulada: anota os níveis pedidos.
+class FakeAppIcon implements AppIcon {
+  FakeAppIcon({this.changesInBackground = true});
+
+  @override
+  final bool changesInBackground;
+
+  final levels = <int>[];
+
+  @override
+  Future<void> setLevel(int level) async => levels.add(level);
+}
+
 Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db, DeviceAuth? auth}) => ProviderScope(
   overrides: [
     databaseProvider.overrideWith((ref) {
@@ -39,6 +53,7 @@ Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db
       return d;
     }),
     deviceAuthProvider.overrideWithValue(auth ?? FakeAuth()),
+    appIconProvider.overrideWithValue(FakeAppIcon()),
     credentialsStoreProvider.overrideWithValue(store),
     clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 4, 15)),
     pluggyClientFactoryProvider.overrideWithValue(
@@ -50,7 +65,7 @@ Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db
       ),
     ),
   ],
-  child: const ControleFinanceiroApp(),
+  child: const FinancaSyncApp(),
 );
 
 /// Tela alta, para a lista inteira do mês caber sem rolar.

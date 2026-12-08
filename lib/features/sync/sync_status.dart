@@ -31,8 +31,10 @@ class ReviewCredentialsButton extends StatelessWidget {
   );
 }
 
-/// "Atualizado hoje às 18:30 · 1 aviso", alinhada à esquerda como o título; o toque abre
+/// "Atualizado ontem às 18:30 · 1 aviso", alinhada à esquerda como o título; o toque abre
 /// o log. Durante o sync, "Sincronizando…" com o indicador (e anúncio no leitor de tela).
+/// Some quando não há o que dizer: a última sincronização foi hoje, sem falha nem avisos
+/// (o histórico continua em Ajustes).
 class SyncStatusLine extends ConsumerWidget {
   const SyncStatusLine({super.key});
 
@@ -72,6 +74,10 @@ class SyncStatusLine extends ConsumerWidget {
     }
     if (last == null) {
       return line(Icon(Icons.cloud_off_rounded, size: 16, color: c.labelSecondary), 'Ainda não sincronizado.');
+    }
+    // tudo certo e com dados de hoje: nada a dizer
+    if (last.status != SyncStatus.error && last.errors.isEmpty && todayLocal(last.finishedAt) == todayLocal(now)) {
+      return const SizedBox.shrink();
     }
     final (icon, color) = syncStatusIcon(context, last.status);
     final n = last.errors.length;

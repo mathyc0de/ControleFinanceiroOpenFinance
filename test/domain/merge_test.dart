@@ -1,5 +1,5 @@
 // Mescla do que veio da Pluggy com o que já estava guardado (dados sintéticos).
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

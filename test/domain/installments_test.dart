@@ -1,6 +1,6 @@
 // Parcelas previstas (dados sintéticos). O cartão da fixture fecha dia 1 e vence dia 8;
 // em 20/11 a fatura de nov já fechou e a de dez está aberta.
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture.dart';

@@ -1,7 +1,8 @@
 // Bancos simulados para os testes de tela (dados sintéticos).
 import 'dart:convert';
 
-import 'package:controle_financeiro/demo/pluggy_fixtures.dart';
+import 'package:financasync/demo/pluggy_fixtures.dart';
+import 'package:http/http.dart' show Request, Response;
 import 'package:http/testing.dart';
 
 import 'pluggy_fake.dart';
@@ -67,6 +68,20 @@ final cardsHttp = MockClient((req) async {
       });
   }
   return json({'message': 'not found'}, 404);
+});
+
+/// Como [cardsHttp], mas o banco informa R\$ 95,00 na fatura de dez do Cartão Outro, que
+/// tem R\$ 80,00 em transações: a fatura não confere.
+final mismatchHttp = MockClient((req) async {
+  if (req.url.path == '/bills' && req.url.queryParameters['accountId'] == 'c2') {
+    return json({
+      'results': [bill('g1', '2026-12-05', '2026-11-28', 95)],
+    });
+  }
+  final copy = Request(req.method, req.url)
+    ..headers.addAll(req.headers)
+    ..bodyBytes = req.bodyBytes;
+  return Response.fromStream(await cardsHttp.send(copy));
 });
 
 /// Um cartão de banco que só manda cada parcela quando ela entra na fatura: a 1/10 de

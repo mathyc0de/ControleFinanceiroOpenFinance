@@ -1,6 +1,6 @@
 // Recorrentes (#16) com dados sintéticos. O cartão da fixture fecha dia 1 e vence dia 8;
 // em 20/11 a fatura de nov já fechou e a de dez está aberta.
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture.dart';
@@ -55,9 +55,9 @@ void main() {
     expect(billView(base, bills, '2027-01', today, recurrings: [streaming]).predictedTotal, 30);
 
     final fc = forecastMonth(base, bills, '2026-12', today, 5000, recurrings: [streaming]);
-    final line = fc.lines.firstWhere((l) => l.label == 'Fatura do cartão — recorrentes previstas');
+    final line = fc.lines.firstWhere((l) => l.label == 'Recorrentes no cartão');
     expect([line.amount, line.estimate], [30, true]);
-    expect(line.detail, contains('Streaming (R\$\u00a030,00)'));
+    expect(line.estimate, isTrue);
     expect(fc.predicted.single.id, 1);
   });
 
@@ -101,22 +101,22 @@ void main() {
   test('conta: prevista no mês sem a real; a real substitui; mês passado não tem', () {
     // nov: o aluguel (r3, dia 05) já saiu
     final nov = forecastMonth(base, bills, '2026-11', today, 5000, recurrings: [aluguel]);
-    expect(nov.lines.where((l) => l.label == 'Conta — recorrentes previstas'), isEmpty);
+    expect(nov.lines.where((l) => l.label == 'Recorrentes na conta'), isEmpty);
     expect(nov.predicted, isEmpty);
 
     // sem o pagamento de nov: prevista
     final noRent = base.where((t) => t.id != 'r3').toList();
     final pending = forecastMonth(noRent, bills, '2026-11', today, 5000, recurrings: [aluguel]);
-    final line = pending.lines.firstWhere((l) => l.label == 'Conta — recorrentes previstas');
+    final line = pending.lines.firstWhere((l) => l.label == 'Recorrentes na conta');
     expect(line.amount, 1500);
-    expect(line.detail, contains('ainda não saíram em nov/2026'));
+    expect(line.estimate, isTrue);
 
     // valor real diferente: vale o real (na linha "já feitos")
     final higher = [...noRent, classifyTx(tx('r3b', 'BANK', '2026-11-06T12:00:00Z', -1620, desc: 'Pix|Imobiliária'))];
     final paid = forecastMonth(higher, bills, '2026-11', today, 5000, recurrings: [aluguel]);
-    expect(paid.lines.where((l) => l.label == 'Conta — recorrentes previstas'), isEmpty);
-    final done = paid.lines.firstWhere((l) => l.label == 'Gastos na conta já feitos').amount;
-    final doneBefore = pending.lines.firstWhere((l) => l.label == 'Gastos na conta já feitos').amount;
+    expect(paid.lines.where((l) => l.label == 'Recorrentes na conta'), isEmpty);
+    final done = paid.lines.firstWhere((l) => l.label == 'Pix e débitos').amount;
+    final doneBefore = pending.lines.firstWhere((l) => l.label == 'Pix e débitos').amount;
     expect(done, approx(doneBefore + 1620));
 
     expect(pendingBankRecurrings(noRent, [aluguel], '2026-10', today), isEmpty); // mês acabou
@@ -143,9 +143,9 @@ void main() {
   test('conta: mês futuro tem a prevista, e o aluguel sai da média (sem dupla contagem)', () {
     final plain = forecastMonth(base, bills, '2026-12', today, 5000);
     final withRec = forecastMonth(base, bills, '2026-12', today, 5000, recurrings: [aluguel]);
-    double est(MonthForecast f) => f.lines.firstWhere((l) => l.label == 'Gastos na conta — estimativa').amount;
+    double est(MonthForecast f) => f.lines.firstWhere((l) => l.label == 'Outros gastos na conta').amount;
     expect(est(plain) - est(withRec), approx(1500));
-    expect(withRec.lines.firstWhere((l) => l.label == 'Conta — recorrentes previstas').amount, 1500);
+    expect(withRec.lines.firstWhere((l) => l.label == 'Recorrentes na conta').amount, 1500);
     expect(withRec.total, approx(plain.total)); // a estimativa vira prevista, sem somar duas vezes
   });
 

@@ -1,4 +1,4 @@
-import 'package:controle_financeiro/data/credentials.dart';
+import 'package:financasync/data/credentials.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/pluggy_fake.dart';

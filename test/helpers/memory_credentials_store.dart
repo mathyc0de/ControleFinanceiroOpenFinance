@@ -1,1 +1,1 @@
-export 'package:controle_financeiro/demo/memory_credentials_store.dart';
+export 'package:financasync/demo/memory_credentials_store.dart';

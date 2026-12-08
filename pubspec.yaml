@@ -1,4 +1,4 @@
-name: controle_financeiro
+name: financasync
 description: "Controle financeiro pessoal com Open Finance (Meu Pluggy), sem back-end"
 publish_to: 'none'
 
@@ -28,6 +28,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.15.1
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -43,3 +44,15 @@ flutter:
           weight: 600
         - asset: assets/fonts/inter/Inter-Bold.ttf
           weight: 700
+
+# Ícone principal: o anel do mês em 75%. Os PNGs de assets/icon/ e os ícones alternativos (25, 50
+# e 100%) saem de tool/icone/gerar_icone.py; depois dele, rode: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon_75.png
+  adaptive_icon_background: "#006B62"
+  adaptive_icon_foreground: assets/icon/foreground_75.png
+  adaptive_icon_monochrome: assets/icon/foreground_75.png
+  adaptive_icon_foreground_inset: 0 # o desenho já respeita a zona segura de 66/108
+  remove_alpha_ios: true

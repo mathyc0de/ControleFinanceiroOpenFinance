@@ -1,5 +1,5 @@
 // Dados sintéticos (nada de dados reais: o repositório é público).
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/domain/domain.dart';
 
 const today = '2026-11-20';
 

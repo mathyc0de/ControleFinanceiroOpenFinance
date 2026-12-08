@@ -21,11 +21,16 @@ String itemStatusLabel(String status) => switch (status) {
 /// O nome sem o sufixo " - ..." ("Banco Exemplo S.A. - IP" → "Banco Exemplo S.A.").
 String shortName(String name) => name.split(' - ').first.trim();
 
+/// O nome curto da conta, até 24 caracteres ("Banco Exemplo S.A. - IP" → "Banco Exemplo S.A.").
+String accountName(String name) {
+  final short = shortName(name);
+  return short.length > 24 ? '${short.substring(0, 23)}…' : short;
+}
+
 /// "Cartão · Nome" / "Conta · Nome" (nome curto, até 24 caracteres). Se o nome já diz
 /// o tipo ("Cartão Platinum"), fica só o nome, sem "Cartão · Cartão Platinum".
 String accountLabel(String type, String name) {
-  var short = shortName(name);
-  if (short.length > 24) short = '${short.substring(0, 23)}…';
+  final short = accountName(name);
   final kind = type == accountTypeCredit ? 'Cartão' : 'Conta';
   if (short.toLowerCase().startsWith(kind.toLowerCase())) return short;
   return '$kind${short.isNotEmpty ? ' · $short' : ''}';

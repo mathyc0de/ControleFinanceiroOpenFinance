@@ -1,7 +1,7 @@
 // Tela estreita com a fonte do sistema em 200%: nada estoura e os alvos de toque têm 48 dp.
 
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/ui/design.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/ui/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,8 +21,8 @@ void main() {
     await tester.pumpWidget(testApp(store, httpClient: cardsHttp));
     await tester.pumpAndSettle();
 
-    // "Resta no mês": o valor desce para baixo do rótulo em vez de o rótulo quebrar
-    final label = tester.getRect(find.text('Salário líquido mensal'));
+    // gastos do mês: o valor desce para baixo do rótulo em vez de o rótulo quebrar letra a letra
+    final label = tester.getRect(find.text('Outras compras no cartão'));
     expect(label.width, greaterThan(100));
 
     for (final icon in [Icons.credit_card, Icons.bar_chart, Icons.calendar_month]) {

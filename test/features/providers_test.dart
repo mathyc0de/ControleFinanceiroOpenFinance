@@ -1,11 +1,11 @@
 // Providers com o banco em memória (dados sintéticos).
-import 'package:controle_financeiro/app/providers.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/domain/domain.dart';
-import 'package:controle_financeiro/features/bills/bills_providers.dart';
-import 'package:controle_financeiro/features/month/month_providers.dart';
-import 'package:controle_financeiro/features/transactions/ledger_providers.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/app/providers.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/domain/domain.dart';
+import 'package:financasync/features/bills/bills_providers.dart';
+import 'package:financasync/features/month/month_providers.dart';
+import 'package:financasync/features/transactions/ledger_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

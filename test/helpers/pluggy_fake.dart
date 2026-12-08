@@ -1,8 +1,8 @@
 // Pluggy simulada para os testes (dados sintéticos).
 import 'dart:convert';
 
-import 'package:controle_financeiro/data/pluggy_client.dart';
-import 'package:controle_financeiro/demo/pluggy_fixtures.dart';
+import 'package:financasync/data/pluggy_client.dart';
+import 'package:financasync/demo/pluggy_fixtures.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

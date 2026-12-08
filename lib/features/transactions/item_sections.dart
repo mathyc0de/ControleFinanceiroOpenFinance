@@ -36,20 +36,17 @@ class ItemsSection extends StatelessWidget {
   );
 }
 
-/// Recorrentes previstas (a cobrança real ainda não chegou), numa seção à parte.
+/// Recorrentes previstas (a cobrança real ainda não chegou), numa seção à parte; o toque
+/// abre a recorrente. A soma já está nos gastos do mês, e o selo "Prevista" diz o estado.
 class PredictedSection extends StatelessWidget {
-  const PredictedSection({super.key, required this.total, required this.predicted, required this.accounts});
+  const PredictedSection({super.key, required this.predicted, required this.accounts});
 
-  /// A soma das previstas.
-  final double total;
   final List<Recurring> predicted;
   final Map<String, Account> accounts;
 
   @override
   Widget build(BuildContext context) => Section(
     header: 'Recorrentes previstas',
-    total: brl(total),
-    note: 'a cobrança real ainda não chegou',
     children: [
       for (final r in predicted)
         AmountTile(

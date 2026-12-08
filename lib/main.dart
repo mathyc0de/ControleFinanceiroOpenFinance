@@ -8,8 +8,8 @@ Future<void> main() async {
   // `demoMode` é constante: no build normal o compilador descarta o ramo da demonstração
   if (demoMode) {
     WidgetsFlutterBinding.ensureInitialized();
-    runApp(ProviderScope(overrides: await demoOverrides(), child: const ControleFinanceiroApp()));
+    runApp(ProviderScope(overrides: await demoOverrides(), child: const FinancaSyncApp()));
     return;
   }
-  runApp(const ProviderScope(child: ControleFinanceiroApp()));
+  runApp(const ProviderScope(child: FinancaSyncApp()));
 }

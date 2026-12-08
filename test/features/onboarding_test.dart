@@ -1,6 +1,6 @@
 // Primeira abertura e configuração das credenciais (Pluggy simulada).
 
-import 'package:controle_financeiro/data/credentials.dart';
+import 'package:financasync/data/credentials.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

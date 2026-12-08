@@ -1,7 +1,7 @@
 // Conteúdo das abas enquanto recarregam.
 import 'dart:async';
 
-import 'package:controle_financeiro/features/home/tab_list.dart';
+import 'package:financasync/features/home/tab_list.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

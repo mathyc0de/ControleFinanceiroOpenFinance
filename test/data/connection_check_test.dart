@@ -1,6 +1,6 @@
 // "Testar conexão" com a Pluggy simulada (dados sintéticos).
-import 'package:controle_financeiro/data/connection_check.dart';
-import 'package:controle_financeiro/data/pluggy_client.dart';
+import 'package:financasync/data/connection_check.dart';
+import 'package:financasync/data/pluggy_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/pluggy_fake.dart';

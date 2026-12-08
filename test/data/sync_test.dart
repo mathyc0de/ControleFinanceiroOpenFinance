@@ -1,13 +1,13 @@
 // Sync com a Pluggy simulada e o banco em memória (dados sintéticos).
 import 'dart:convert';
 
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/data/pluggy_client.dart';
-import 'package:controle_financeiro/data/pluggy_json.dart';
-import 'package:controle_financeiro/data/sync.dart';
-import 'package:controle_financeiro/domain/domain.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/data/pluggy_client.dart';
+import 'package:financasync/data/pluggy_json.dart';
+import 'package:financasync/data/sync.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/pluggy_fake.dart';

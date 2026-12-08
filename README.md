@@ -1,8 +1,8 @@
-# Controle Financeiro (Open Finance)
+# FinancaSync
 
-App **Android e iOS** feito em Flutter que importa as transações das suas contas e cartões via Open
-Finance ([Meu Pluggy](https://meu.pluggy.ai)) e responde uma pergunta: **quanto ainda posso gastar neste
-mês?**
+O **FinancaSync** é um app **Android e iOS** feito em Flutter que importa as transações das suas contas e
+cartões via Open Finance ([Meu Pluggy](https://meu.pluggy.ai)) e responde uma pergunta: **quanto ainda
+posso gastar neste mês?**
 
 Não tem back-end: o celular fala direto com a API da Pluggy usando as **suas** credenciais, guardadas no
 armazenamento seguro do aparelho. Nenhum dado financeiro sai do telefone.
@@ -22,12 +22,16 @@ armazenamento seguro do aparelho. Nenhum dado financeiro sai do telefone.
 - **Faturas:** a fatura atual e a próxima de cada cartão. Inclui as parcelas que o banco ainda não
   mandou, previstas a partir das anteriores.
 - **Resumo:** onde o dinheiro foi, por categoria e por favorecido, com a evolução dos gastos e das
-  entradas mês a mês. Também confere a soma das transações com o total oficial de cada fatura.
+  entradas mês a mês. Se a soma das transações de uma fatura não bater com o total oficial do banco,
+  ela aparece ali.
 - **"Não contar":** tira do cálculo um gasto que não é seu, como uma compra feita para outra pessoa. Numa
   compra parcelada, vale para todas as parcelas.
 - **Cobranças recorrentes:** assinaturas e contas fixas entram previstas até a cobrança chegar.
 - **Classificação automática:** pagamento de fatura, Pix para você mesmo e aplicações são
   movimentações internas e não contam como gasto, para não contar o cartão duas vezes.
+- **Ícone que acompanha o mês:** o anel do ícone mostra 100, 75, 50 ou 25% conforme o que resta do
+  salário, com 5 pontos de tolerância (com 72% restando, o anel fica em 75%). No Android a troca acontece
+  quando o app sai da tela; no iOS, com o app aberto, e o sistema avisa a cada troca.
 - **Bloqueio opcional** com biometria ou PIN do aparelho, tema claro e escuro e textos em pt-BR.
 
 ## Instalar
@@ -112,6 +116,9 @@ flutter test --tags screenshots --run-skipped     # regera os prints de docs/scr
 
 - **CI:** o [CI](.github/workflows/app.yml) confere formatação, analyze e testes, verifica se o código
   gerado do drift está em dia e compila o APK e o iOS (sem assinatura).
+- **Ícone:** o "anel do mês" é desenhado em quatro níveis por `tool/icone/gerar_icone.py` (Pillow), que
+  também gera os ícones alternativos do Android e do iOS. Depois dele, rode `dart run flutter_launcher_icons`
+  para o ícone principal (75%).
 - **Mudança no banco local:** ao mudar as tabelas em `lib/data/db.dart`, gere o código de novo com
   `dart run build_runner build` e suba o `schemaVersion` com a migração e o teste dela.
 

@@ -1,8 +1,8 @@
 // "Não contar" pela tela (Pluggy simulada, dados sintéticos).
 
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/data/db.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/data/db.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,7 +33,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(textOf(tester, 'total'), 'R\$\u00a010,00');
-    expect(find.text('até hoje · 1 item · + R\$\u00a020,00 em "Não contar"'), findsOneWidget);
+    expect(find.text('1 item · + R\$\u00a020,00 em "Não contar"'), findsOneWidget);
     final title = tester.widget<Text>(
       find.descendant(of: find.byKey(const Key('item-t2')), matching: find.text('Mercado Exemplo')),
     );

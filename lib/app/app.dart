@@ -8,14 +8,14 @@ import '../features/settings/credentials_providers.dart';
 import '../ui/design.dart';
 
 /// App de controle financeiro pessoal: chama a Pluggy direto do aparelho, sem back-end.
-class ControleFinanceiroApp extends StatelessWidget {
-  const ControleFinanceiroApp({super.key});
+class FinancaSyncApp extends StatelessWidget {
+  const FinancaSyncApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Controle Financeiro',
+      title: 'FinancaSync',
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
       // textos do sistema (copiar/colar, voltar, datas) em português

@@ -62,11 +62,7 @@ class SeriesChart extends StatelessWidget {
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 16,
-            children: [
-              _legend('Gastos', spentColor, c),
-              _legend('Entradas', incomeColor, c),
-              Text('em reais', style: muted),
-            ],
+            children: [_legend('Gastos', spentColor, c), _legend('Entradas', incomeColor, c)],
           ),
         ),
         Semantics(

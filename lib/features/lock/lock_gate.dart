@@ -130,7 +130,7 @@ class _LockScreen extends StatelessWidget {
                 const _LockGlyph(),
                 const SizedBox(height: AppSpace.xl),
                 Text(
-                  'Controle Financeiro bloqueado',
+                  'FinancaSync bloqueado',
                   style: AppText.title2.copyWith(color: c.label),
                   textAlign: TextAlign.center,
                 ),
