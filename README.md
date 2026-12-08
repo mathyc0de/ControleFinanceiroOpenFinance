@@ -1,8 +1,8 @@
-# Controle Financeiro (Open Finance)
+# FinancaSync
 
-App **Android e iOS** feito em Flutter que importa as transações das suas contas e cartões via Open
-Finance ([Meu Pluggy](https://meu.pluggy.ai)) e responde uma pergunta: **quanto ainda posso gastar neste
-mês?**
+O **FinancaSync** é um app **Android e iOS** feito em Flutter que importa as transações das suas contas e
+cartões via Open Finance ([Meu Pluggy](https://meu.pluggy.ai)) e responde uma pergunta: **quanto ainda
+posso gastar neste mês?**
 
 Não tem back-end: o celular fala direto com a API da Pluggy usando as **suas** credenciais, guardadas no
 armazenamento seguro do aparelho. Nenhum dado financeiro sai do telefone.
