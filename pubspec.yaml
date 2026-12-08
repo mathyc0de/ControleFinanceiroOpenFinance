@@ -45,14 +45,14 @@ flutter:
         - asset: assets/fonts/inter/Inter-Bold.ttf
           weight: 700
 
-# Ícone do app ("anel do mês"). Os PNGs de assets/icon/ saem de tool/icone/gerar_icone.py;
-# depois de mudar o desenho, rode: dart run flutter_launcher_icons
+# Ícone principal: o anel do mês em 75%. Os PNGs de assets/icon/ e os ícones alternativos (25, 50
+# e 100%) saem de tool/icone/gerar_icone.py; depois dele, rode: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/icon/icon.png
+  image_path: assets/icon/icon_75.png
   adaptive_icon_background: "#006B62"
-  adaptive_icon_foreground: assets/icon/foreground.png
-  adaptive_icon_monochrome: assets/icon/monochrome.png
+  adaptive_icon_foreground: assets/icon/foreground_75.png
+  adaptive_icon_monochrome: assets/icon/foreground_75.png
   adaptive_icon_foreground_inset: 0 # o desenho já respeita a zona segura de 66/108
   remove_alpha_ios: true

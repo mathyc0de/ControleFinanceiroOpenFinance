@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../ui/design.dart';
 import '../bills/bills_tab.dart';
+import '../month/month_providers.dart';
 import '../month/month_tab.dart';
 import '../settings/settings_page.dart';
 import '../summary/summary_tab.dart';
 import '../sync/sync_providers.dart';
+import 'app_icon_sync.dart';
 
 /// Tela principal: abas "Mês atual", "Faturas" e "Resumo" sob uma barra de abas
 /// flutuante. Sincroniza ao abrir; em cada aba, puxar para baixo sincroniza de novo.
@@ -30,10 +32,14 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
   /// título pequeno, sobre vidro).
   final _scrolled = [false, false, false];
 
+  /// Ícone do app no nível do que resta no mês.
+  late final _icon = AppIconSync(ref.read(appIconProvider));
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(currentMonthProvider, (_, next) => _icon.update(next.value), fireImmediately: true);
     // o sync não lança: falhas vão para o log e aparecem no topo das abas
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(ref.read(syncControllerProvider.notifier).sync()));
   }
@@ -44,10 +50,12 @@ class _HomePageState extends ConsumerState<HomePage> with WidgetsBindingObserver
     super.dispose();
   }
 
-  /// De volta ao primeiro plano (talvez dias depois): relê a data de hoje.
+  /// De volta ao primeiro plano (talvez dias depois): relê a data de hoje. Indo para o
+  /// segundo plano: é quando o Android aceita trocar o ícone.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) ref.invalidate(todayProvider);
+    if (state == AppLifecycleState.paused) _icon.onBackground();
   }
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));

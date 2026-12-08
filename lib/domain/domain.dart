@@ -7,6 +7,7 @@ export 'config.dart';
 export 'cycles.dart';
 export 'dates.dart';
 export 'forecast.dart';
+export 'icon_level.dart';
 export 'installments.dart';
 export 'labels.dart';
 export 'ledger.dart';

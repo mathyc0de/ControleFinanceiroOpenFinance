@@ -2,6 +2,7 @@
 import 'package:drift/native.dart';
 import 'package:financasync/app/app.dart';
 import 'package:financasync/app/providers.dart';
+import 'package:financasync/data/app_icon.dart';
 import 'package:financasync/data/credentials.dart';
 import 'package:financasync/data/db.dart';
 import 'package:financasync/data/device_auth.dart';
@@ -31,6 +32,19 @@ class FakeAuth implements DeviceAuth {
   }
 }
 
+/// Troca de ícone simulada: anota os níveis pedidos.
+class FakeAppIcon implements AppIcon {
+  FakeAppIcon({this.changesInBackground = true});
+
+  @override
+  final bool changesInBackground;
+
+  final levels = <int>[];
+
+  @override
+  Future<void> setLevel(int level) async => levels.add(level);
+}
+
 Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db, DeviceAuth? auth}) => ProviderScope(
   overrides: [
     databaseProvider.overrideWith((ref) {
@@ -39,6 +53,7 @@ Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db
       return d;
     }),
     deviceAuthProvider.overrideWithValue(auth ?? FakeAuth()),
+    appIconProvider.overrideWithValue(FakeAppIcon()),
     credentialsStoreProvider.overrideWithValue(store),
     clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 4, 15)),
     pluggyClientFactoryProvider.overrideWithValue(

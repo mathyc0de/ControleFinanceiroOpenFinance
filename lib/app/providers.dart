@@ -1,4 +1,4 @@
-/// Injeção de dependências (Riverpod): banco, Pluggy, credenciais, biometria e relógio.
+/// Injeção de dependências (Riverpod): banco, Pluggy, credenciais, biometria, ícone e relógio.
 /// Os testes sobrescrevem estes providers; o estado de cada tela fica em
 /// `features/*/..._providers.dart`.
 library;
@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/app_icon.dart';
 import '../data/credentials.dart';
 import '../data/db.dart';
 import '../data/device_auth.dart';
@@ -31,6 +32,9 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 /// Biometria/PIN do aparelho (os testes trocam por uma versão simulada).
 final deviceAuthProvider = Provider<DeviceAuth>((ref) => LocalDeviceAuth());
+
+/// Troca do ícone do app entre os níveis do anel do mês (os testes trocam por uma falsa).
+final appIconProvider = Provider<AppIcon>((ref) => PlatformAppIcon());
 
 /// Modo demonstração (`--dart-define=DEMO=true`): mostra o selo "Demonstração".
 final demoModeProvider = Provider<bool>((ref) => false);

@@ -28,6 +28,9 @@ armazenamento seguro do aparelho. Nenhum dado financeiro sai do telefone.
 - **Cobranças recorrentes:** assinaturas e contas fixas entram previstas até a cobrança chegar.
 - **Classificação automática:** pagamento de fatura, Pix para você mesmo e aplicações são
   movimentações internas e não contam como gasto, para não contar o cartão duas vezes.
+- **Ícone que acompanha o mês:** o anel do ícone mostra 100, 75, 50 ou 25% conforme o que resta do
+  salário, com 5 pontos de tolerância (com 72% restando, o anel fica em 75%). No Android a troca acontece
+  quando o app sai da tela; no iOS, com o app aberto, e o sistema avisa a cada troca.
 - **Bloqueio opcional** com biometria ou PIN do aparelho, tema claro e escuro e textos em pt-BR.
 
 ## Instalar
@@ -112,8 +115,9 @@ flutter test --tags screenshots --run-skipped     # regera os prints de docs/scr
 
 - **CI:** o [CI](.github/workflows/app.yml) confere formatação, analyze e testes, verifica se o código
   gerado do drift está em dia e compila o APK e o iOS (sem assinatura).
-- **Ícone:** o "anel do mês" é desenhado por `tool/icone/gerar_icone.py` (Pillow) em `assets/icon/`. Depois
-  de mudar o desenho, rode `dart run flutter_launcher_icons` para gerar os ícones do Android e do iOS.
+- **Ícone:** o "anel do mês" é desenhado em quatro níveis por `tool/icone/gerar_icone.py` (Pillow), que
+  também gera os ícones alternativos do Android e do iOS. Depois dele, rode `dart run flutter_launcher_icons`
+  para o ícone principal (75%).
 - **Mudança no banco local:** ao mudar as tabelas em `lib/data/db.dart`, gere o código de novo com
   `dart run build_runner build` e suba o `schemaVersion` com a migração e o teste dela.
 

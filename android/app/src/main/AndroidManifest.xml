@@ -24,11 +24,54 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+        </activity>
+        <!-- Ícone do app: o anel do mês em 25, 50, 75 ou 100%, conforme o que resta do salário.
+             Cada nível é um alias da MainActivity; só um fica ligado, e a MainActivity troca
+             qual (lib/data/app_icon.dart). O de 75% é o de instalação. -->
+        <activity-alias
+            android:name=".IconLevel100"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_100"
+            android:enabled="false"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLevel75"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLevel50"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_50"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLevel25"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_25"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
