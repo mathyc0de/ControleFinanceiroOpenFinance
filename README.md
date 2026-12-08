@@ -112,6 +112,8 @@ flutter test --tags screenshots --run-skipped     # regera os prints de docs/scr
 
 - **CI:** o [CI](.github/workflows/app.yml) confere formatação, analyze e testes, verifica se o código
   gerado do drift está em dia e compila o APK e o iOS (sem assinatura).
+- **Ícone:** o "anel do mês" é desenhado por `tool/icone/gerar_icone.py` (Pillow) em `assets/icon/`. Depois
+  de mudar o desenho, rode `dart run flutter_launcher_icons` para gerar os ícones do Android e do iOS.
 - **Mudança no banco local:** ao mudar as tabelas em `lib/data/db.dart`, gere o código de novo com
   `dart run build_runner build` e suba o `schemaVersion` com a migração e o teste dela.
 
