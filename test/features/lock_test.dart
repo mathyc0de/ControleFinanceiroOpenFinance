@@ -1,9 +1,9 @@
 // Bloqueio com biometria/PIN simulados.
 
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/data/device_auth.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/data/device_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

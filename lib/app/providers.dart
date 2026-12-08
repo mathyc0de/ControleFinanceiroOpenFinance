@@ -24,7 +24,7 @@ final pluggyClientFactoryProvider = Provider<PluggyClient Function(Credentials)>
 
 /// Banco local. Os testes sobrescrevem com um banco em memória.
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(driftDatabase(name: 'controle_financeiro'));
+  final db = AppDatabase(driftDatabase(name: 'financasync'));
   ref.onDispose(db.close);
   return db;
 });

@@ -1,8 +1,8 @@
 // Aba "Resumo" (Pluggy simulada, dados sintéticos).
 
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/features/summary/series_chart.dart';
-import 'package:controle_financeiro/ui/design.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/features/summary/series_chart.dart';
+import 'package:financasync/ui/design.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

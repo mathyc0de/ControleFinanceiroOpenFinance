@@ -8,13 +8,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:controle_financeiro/app/app.dart';
-import 'package:controle_financeiro/app/providers.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/demo/demo.dart';
-import 'package:controle_financeiro/demo/memory_credentials_store.dart';
-import 'package:controle_financeiro/features/summary/series_chart.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/app/app.dart';
+import 'package:financasync/app/providers.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/demo/demo.dart';
+import 'package:financasync/demo/memory_credentials_store.dart';
+import 'package:financasync/features/summary/series_chart.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary, debugDisableShadows;
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +57,7 @@ Future<void> _demo(WidgetTester tester) async {
       key: _shot,
       child: ProviderScope(
         overrides: [...?overrides, deviceAuthProvider.overrideWithValue(FakeAuth())],
-        child: const ControleFinanceiroApp(),
+        child: const FinancaSyncApp(),
       ),
     ),
   );
@@ -161,7 +161,7 @@ void main() {
               return db;
             }),
           ],
-          child: const ControleFinanceiroApp(),
+          child: const FinancaSyncApp(),
         ),
       ),
     );

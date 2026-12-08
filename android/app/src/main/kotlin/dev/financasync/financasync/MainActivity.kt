@@ -1,4 +1,4 @@
-package dev.controlefinanceiro.controle_financeiro
+package dev.financasync.financasync
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

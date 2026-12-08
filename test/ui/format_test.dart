@@ -1,6 +1,6 @@
 // Textos curtos das telas (dados sintéticos).
-import 'package:controle_financeiro/domain/domain.dart';
-import 'package:controle_financeiro/ui/format.dart';
+import 'package:financasync/domain/domain.dart';
+import 'package:financasync/ui/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BillView _bill({required bool closed, String closeDate = ''}) => BillView(

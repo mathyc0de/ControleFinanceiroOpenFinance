@@ -1,6 +1,6 @@
 // Providers de infraestrutura: a data de hoje.
 
-import 'package:controle_financeiro/app/providers.dart';
+import 'package:financasync/app/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

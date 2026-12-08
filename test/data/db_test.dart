@@ -1,9 +1,9 @@
 // Banco local: preferências e migração de schema.
 import 'dart:io';
 
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/domain/domain.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
 // Cliente da Pluggy com HTTP simulado (dados sintéticos).
-import 'package:controle_financeiro/data/pluggy_client.dart';
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/data/pluggy_client.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

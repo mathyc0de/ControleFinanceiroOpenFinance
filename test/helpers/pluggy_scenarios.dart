@@ -1,7 +1,7 @@
 // Bancos simulados para os testes de tela (dados sintéticos).
 import 'dart:convert';
 
-import 'package:controle_financeiro/demo/pluggy_fixtures.dart';
+import 'package:financasync/demo/pluggy_fixtures.dart';
 import 'package:http/testing.dart';
 
 import 'pluggy_fake.dart';

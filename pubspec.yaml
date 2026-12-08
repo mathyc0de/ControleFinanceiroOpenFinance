@@ -1,4 +1,4 @@
-name: controle_financeiro
+name: financasync
 description: "Controle financeiro pessoal com Open Finance (Meu Pluggy), sem back-end"
 publish_to: 'none'
 

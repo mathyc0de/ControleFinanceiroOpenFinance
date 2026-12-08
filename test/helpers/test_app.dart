@@ -1,11 +1,11 @@
 // O app montado para os testes de tela: banco em memória, relógio fixo e Pluggy simulada.
-import 'package:controle_financeiro/app/app.dart';
-import 'package:controle_financeiro/app/providers.dart';
-import 'package:controle_financeiro/data/credentials.dart';
-import 'package:controle_financeiro/data/db.dart';
-import 'package:controle_financeiro/data/device_auth.dart';
-import 'package:controle_financeiro/data/pluggy_client.dart';
 import 'package:drift/native.dart';
+import 'package:financasync/app/app.dart';
+import 'package:financasync/app/providers.dart';
+import 'package:financasync/data/credentials.dart';
+import 'package:financasync/data/db.dart';
+import 'package:financasync/data/device_auth.dart';
+import 'package:financasync/data/pluggy_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -50,7 +50,7 @@ Widget testApp(CredentialsStore store, {http.Client? httpClient, AppDatabase? db
       ),
     ),
   ],
-  child: const ControleFinanceiroApp(),
+  child: const FinancaSyncApp(),
 );
 
 /// Tela alta, para a lista inteira do mês caber sem rolar.

@@ -1,6 +1,6 @@
 // JSON da Pluggy → modelos do domínio (dados sintéticos).
-import 'package:controle_financeiro/data/pluggy_json.dart';
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/data/pluggy_json.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

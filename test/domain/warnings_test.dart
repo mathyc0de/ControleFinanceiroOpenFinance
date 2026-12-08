@@ -1,5 +1,5 @@
 // Avisos do sync (dados sintéticos).
-import 'package:controle_financeiro/domain/domain.dart';
+import 'package:financasync/domain/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
